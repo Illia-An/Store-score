@@ -5,13 +5,26 @@ build/
 dist/
 wheels/
 *.egg-info
+.pytest_cache/
 
 # Virtual environments
 .venv
 .venv-dev
 
+# Environment & secrets
 .env
+.env.*
 
-.xlsx
+# Data files (keep sample data for onboarding)
+*.xlsx
+!store_5pct_scores.xlsx
 
+# Local exploration
 notebooks/
+
+# IDE & OS
+.vscode/
+.idea/
+.cursor/
+Thumbs.db
+.DS_Store

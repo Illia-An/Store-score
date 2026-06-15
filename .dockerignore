@@ -65,7 +65,6 @@ README.md
 *.md
 
 # Project files
-strategy1.py
 
 # Azure deployment files
 .azure/

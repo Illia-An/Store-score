@@ -2,7 +2,7 @@
 
 A **Streamlit web application** that helps plan customer satisfaction score improvements across a retail store chain. Upload historical store data, pick a baseline month, set a chain-wide target, and the app produces a month-by-month improvement plan for each store — complete with visualizations and Excel export.
 
-The entry point is [`webapp.py`](webapp.py). Planning logic lives in [`strategy1beta.py`](strategy1beta.py); [`helper_functions.py`](helper_functions.py) provides small date utilities.
+The entry point is [`webapp.py`](webapp.py). The backend uses a layered service architecture: planning logic lives in [`domain/planner.py`](domain/planner.py), orchestration in [`services/`](services/), and Excel I/O in [`adapters/`](adapters/).
 
 ---
 
@@ -104,7 +104,7 @@ The left panel then shows:
 
 ### Step 4 — Run the planner
 
-Click **Run Planner**. The app calls `StorePlanner` from `strategy1beta.py` with the reference month's weights and scores, then displays:
+Click **Run Planner**. The app calls `StorePlanner` from `domain/planner.py` (via `services/planning_service.py`) with the reference month's weights and scores, then displays:
 
 - Current, target, required, achievable, and final weighted averages
 - Whether the target is **feasible** given store capacities
@@ -167,7 +167,7 @@ chain_score = Σ (weight × score)   across all stores
 
 ## Planning Algorithm (Overview)
 
-The planner in [`strategy1beta.py`](strategy1beta.py) runs in two phases.
+The planner in [`domain/planner.py`](domain/planner.py) runs in two phases.
 
 ### Phase 1 — Allocate total improvement per store
 
@@ -220,15 +220,36 @@ The **Export to Excel** button downloads a file with two sheets:
 
 ```
 Store_Score_Allocation/
-├── webapp.py              # Streamlit web application (main entry point)
-├── strategy1beta.py       # StorePlanner — allocation and monthly distribution logic
-├── strategy1.py           # Earlier planner version (no above-target growth)
-├── helper_functions.py    # Date utilities (add_months)
-├── store_5pct_scores.xlsx # Sample input data
-├── pyproject.toml         # Dependencies and project metadata
-├── Dockerfile             # Container setup for deployment
-└── notebooks/             # Exploratory analysis notebooks
+├── webapp.py                  # Streamlit UI (presentation layer)
+├── models/
+│   └── types.py               # PreparedData, PlanningParams dataclasses
+├── adapters/
+│   └── excel_adapter.py       # Excel read/pivot logic
+├── domain/
+│   └── planner.py             # StorePlanner — allocation algorithm
+├── services/
+│   ├── data_service.py        # Load data, reference helpers
+│   ├── planning_service.py    # Run planner use case
+│   └── export_service.py      # Excel export
+├── tests/                     # pytest test suite
+├── helper_functions.py        # Date utilities (add_months)
+├── store_5pct_scores.xlsx     # Sample input data
+├── pyproject.toml             # Dependencies and project metadata
+├── Dockerfile                 # Container setup for deployment
+└── notebooks/                 # Exploratory analysis notebooks
 ```
+
+### Architecture
+
+The app follows a **layered service pattern**:
+
+| Layer | Location | Responsibility |
+|---|---|---|
+| Presentation | `webapp.py` | Streamlit widgets, layout, session state |
+| Services | `services/` | Use-case orchestration (load, plan, export) |
+| Domain | `domain/` | Core planning algorithm (`StorePlanner`) |
+| Adapters | `adapters/` | External I/O (Excel parsing) |
+| Models | `models/` | Shared data types |
 
 ---
 
@@ -248,6 +269,13 @@ Install everything with:
 
 ```bash
 uv sync
+```
+
+### Run tests
+
+```bash
+uv sync --extra dev
+uv run pytest tests/ -v
 ```
 
 ---

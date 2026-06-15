@@ -65,10 +65,7 @@ README.md
 *.md
 
 # Project files
-GUI.py
-GUI.spec
 strategy1.py
-icon.ico
 
 # Azure deployment files
 .azure/

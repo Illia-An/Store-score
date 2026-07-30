@@ -1,0 +1,59 @@
+@if (hasData && metric; as m) {
+  <div class="chart-wrap">
+    <div class="chart-header">
+      <span class="chart-title">{{ chartTitle }}</span>
+      <span class="chart-direction">{{ m.label }}</span>
+    </div>
+
+    <svg class="trajectory-chart" [attr.viewBox]="svgViewBox" role="img" aria-label="Chain trajectory chart">
+      @for (tick of yTicks; track tick.label) {
+        <line
+          class="grid-line"
+          [attr.x1]="layout.padding.left"
+          [attr.y1]="tick.y"
+          [attr.x2]="layout.width - layout.padding.right"
+          [attr.y2]="tick.y"
+        />
+        <text class="y-tick" [attr.x]="layout.padding.left - 6" [attr.y]="tick.y + 4" text-anchor="end">
+          {{ tick.label }}
+        </text>
+      }
+
+      @if (targetY != null) {
+        <line
+          class="target-line"
+          [attr.x1]="layout.padding.left"
+          [attr.y1]="targetY"
+          [attr.x2]="layout.width - layout.padding.right"
+          [attr.y2]="targetY"
+        />
+        <text
+          class="target-label"
+          [attr.x]="layout.width - layout.padding.right"
+          [attr.y]="targetY - 4"
+          text-anchor="end"
+        >
+          Target {{ formatMetricValue(planResult!.target, m) }}
+        </text>
+      }
+
+      <path class="trajectory-line" [attr.d]="linePath" />
+
+      @for (plotted of plottedPoints; track plotted.point.index) {
+        <circle class="trajectory-point" [attr.cx]="plotted.x" [attr.cy]="plotted.y" r="4" />
+        <text class="x-tick" [attr.x]="plotted.x" [attr.y]="layout.height - 8" text-anchor="middle">
+          {{ plotted.point.label }}
+        </text>
+        <text class="point-value" [attr.x]="plotted.x" [attr.y]="plotted.y - 8" text-anchor="middle">
+          {{ formatMetricValue(plotted.point.score, m) }}
+        </text>
+      }
+
+      <text class="x-axis-label" [attr.x]="layout.width / 2" [attr.y]="layout.height - 2" text-anchor="middle">
+        Month index
+      </text>
+    </svg>
+  </div>
+} @else {
+  <p class="empty-hint">No trajectory data.</p>
+}

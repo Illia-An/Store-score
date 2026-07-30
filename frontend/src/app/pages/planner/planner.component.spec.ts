@@ -1,0 +1,307 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { By } from '@angular/platform-browser';
+import { of } from 'rxjs';
+
+import { directionLabel, getMetricConfig } from '../../core/models/metric.config';
+import {
+  BaselineResponse,
+  filterStoreProjections,
+  getPlannedMetricResults,
+  MetricPlanResult,
+  MultiMetricPlanResult,
+  PlanResponse,
+  ReferencePeriods,
+} from '../../core/models/planning.models';
+import { PlanningApiService } from '../../core/services/planning-api.service';
+import { PlannerComponent } from './planner.component';
+
+describe('PlannerComponent', () => {
+  let fixture: ComponentFixture<PlannerComponent>;
+  let component: PlannerComponent;
+  let api: jasmine.SpyObj<PlanningApiService>;
+
+  const referencePeriods: ReferencePeriods = {
+    years: [2024],
+    months_by_year: { '2024': [1, 2] },
+  };
+
+  const fivePercentBaseline: BaselineResponse = {
+    reference_year: 2024,
+    reference_month: 1,
+    metric_id: 'five_percent',
+    unit: '%',
+    direction: 'higher_is_better',
+    chain_score: 70,
+    weighting: 'equal',
+    stores: [
+      { store_id: 1, weight: 0.5, score: 68 },
+      { store_id: 2, weight: 0.5, score: 72 },
+    ],
+    summary: { stores_with_score: 2, stores_total: 2 },
+  };
+
+  const ttsBaseline: BaselineResponse = {
+    ...fivePercentBaseline,
+    metric_id: 'tts',
+    unit: 'min',
+    direction: 'lower_is_better',
+    chain_score: 6.2,
+    stores: [
+      { store_id: 1, weight: 0.5, score: 6.0 },
+      { store_id: 2, weight: 0.5, score: 6.4 },
+    ],
+  };
+
+  const fivePercentPlanResult: MetricPlanResult = {
+    metric_id: 'five_percent',
+    direction: 'higher_is_better',
+    unit: '%',
+    current_chain: 70,
+    target: 75,
+    required_change: 5,
+    achievable_change: 4,
+    final_chain: 74,
+    feasible: false,
+    store_end_of_period: { '1': { '1': 72 } },
+    monthly_change: { '1': { '1': 1 } },
+    projections: [
+      {
+        store_id: 1,
+        months: [{ year: 2024, month: 2, score: 72 }],
+      },
+    ],
+    chain_trajectory: [{ year: 2024, month: 2, score: 71 }],
+  };
+
+  const fivePercentPlanResponse: PlanResponse = {
+    reference_year: 2024,
+    reference_month: 1,
+    n_months: 6,
+    metrics: { five_percent: fivePercentPlanResult },
+    metric_id: 'five_percent',
+    unit: '%',
+    direction: 'higher_is_better',
+    summary: {
+      current_chain: 70,
+      target_score: 75,
+      required_weighted: 5,
+      achievable_weighted: 4,
+      final_weighted: 74,
+      feasible: false,
+    },
+    projections: fivePercentPlanResult.projections,
+    chain_trajectory: fivePercentPlanResult.chain_trajectory,
+  };
+
+  beforeEach(async () => {
+    api = jasmine.createSpyObj<PlanningApiService>('PlanningApiService', [
+      'getReferencePeriods',
+      'getBaseline',
+      'getAllMetricsBaseline',
+      'runMultiMetricPlan',
+      'exportMultiMetricPlan',
+    ]);
+
+    api.getReferencePeriods.and.returnValue(of(referencePeriods));
+    api.getBaseline.and.returnValue(of(fivePercentBaseline));
+    api.getAllMetricsBaseline.and.returnValue(
+      of({
+        reference_year: 2024,
+        reference_month: 1,
+        ref: [2024, 1],
+        metrics: {
+          five_percent: {
+            value: 70,
+            unit: '%',
+            direction: 'higher_is_better',
+            weighting: 'equal',
+          },
+          tts: {
+            value: 6.2,
+            unit: 'min',
+            direction: 'lower_is_better',
+            weighting: 'equal',
+          },
+        },
+      }),
+    );
+    api.runMultiMetricPlan.and.returnValue(of(fivePercentPlanResponse));
+    api.exportMultiMetricPlan.and.returnValue(
+      of({ blob: new Blob(['xlsx']), filename: 'store_planning_results_2024_01.xlsx' }),
+    );
+
+    await TestBed.configureTestingModule({
+      imports: [PlannerComponent, NoopAnimationsModule],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PlanningApiService, useValue: api },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(PlannerComponent);
+    component = fixture.componentInstance;
+  });
+
+  function refreshTargetValidators(): void {
+    (component as unknown as { refreshTargetValidators: () => void }).refreshTargetValidators();
+  }
+
+  describe('baseline initialization', () => {
+    it('loads baseline after periods load without manual period change', fakeAsync(() => {
+      api.getBaseline.calls.reset();
+      api.getAllMetricsBaseline.calls.reset();
+
+      fixture.detectChanges();
+      tick();
+
+      expect(component.referenceForm.value).toEqual({ year: 2024, month: 2 });
+      expect(api.getBaseline).toHaveBeenCalledWith(2024, 2, 'five_percent');
+      expect(api.getAllMetricsBaseline).toHaveBeenCalledWith(2024, 2);
+      expect(component.baseline).toEqual(fivePercentBaseline);
+      expect(component.metricsOverview?.metrics['five_percent']?.value).toBe(70);
+    }));
+  });
+
+  describe('Test 1 — metric selector', () => {
+    it('renders the metric selector', () => {
+      fixture.detectChanges();
+      const label = fixture.nativeElement.textContent as string;
+      expect(label).toContain('Select metric');
+      expect(fixture.debugElement.query(By.css('mat-select[formcontrolname="metricId"]'))).not.toBeNull();
+    });
+  });
+
+  describe('Test 2 — selecting TTS', () => {
+    beforeEach(() => {
+      api.getBaseline.and.returnValue(of(ttsBaseline));
+      fixture.detectChanges();
+      component.onMetricChange('tts');
+      fixture.detectChanges();
+    });
+
+    it('updates label, unit, and direction', () => {
+      const tts = getMetricConfig('tts');
+      expect(component.selectedMetricId).toBe('tts');
+      expect(component.selectedMetricConfig.label).toBe('Time To Serve');
+      expect(component.selectedMetricConfig.unit).toBe('min');
+      expect(directionLabel(tts)).toBe('Lower is better');
+    });
+
+    it('shows TTS unit in planner parameter labels', () => {
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('Target (min)');
+      expect(text).toContain('Max monthly improve (min)');
+    });
+  });
+
+  describe('Test 3 — target validation (TTS)', () => {
+    beforeEach(() => {
+      api.getBaseline.and.returnValue(of(ttsBaseline));
+      fixture.detectChanges();
+      component.onMetricChange('tts');
+      component.baseline = ttsBaseline;
+      refreshTargetValidators();
+      fixture.detectChanges();
+    });
+
+    it('accepts target 4.5 when current is 6.2', () => {
+      component.plannerForm.controls.target_score.setValue(4.5);
+      component.plannerForm.controls.target_score.markAsTouched();
+      expect(component.plannerForm.controls.target_score.valid).toBeTrue();
+    });
+
+    it('rejects target 8 when current is 6.2', () => {
+      component.plannerForm.controls.target_score.setValue(8);
+      component.plannerForm.controls.target_score.markAsTouched();
+      expect(component.plannerForm.controls.target_score.hasError('targetDirection')).toBeTrue();
+      expect(component.plannerForm.invalid).toBeTrue();
+    });
+  });
+
+  describe('Test 6 — five_percent regression', () => {
+    beforeEach(() => {
+      fixture.detectChanges();
+    });
+
+    it('defaults to five_percent', () => {
+      expect(component.selectedMetricId).toBe('five_percent');
+      expect(component.selectedMetricConfig.label).toBe('5% Score');
+      expect(component.selectedMetricConfig.unit).toBe('%');
+    });
+
+    it('runs the five_percent planner workflow', fakeAsync(() => {
+      fixture.detectChanges();
+      tick();
+      component.baseline = fivePercentBaseline;
+      component.selectedStoreIds = [1];
+      fixture.detectChanges();
+
+      component.plannerForm.patchValue({
+        target_score: 75,
+        n_months: 6,
+        max_monthly_improve: 4,
+      });
+      component.runPlanner();
+      fixture.detectChanges();
+
+      expect(api.runMultiMetricPlan).toHaveBeenCalled();
+      const plan = component.selectedMetricPlan;
+      expect(plan).not.toBeNull();
+      expect(plan!.metric_id).toBe('five_percent');
+      expect(plan!.target).toBe(75);
+      expect(plan!.current_chain).toBe(70);
+      expect(plan!.final_chain).toBe(74);
+      expect(plan!.feasible).toBeFalse();
+      expect(filterStoreProjections(plan, [1]).length).toBeGreaterThan(0);
+
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('Results — 5% Score');
+      expect(text).toContain('Metrics overview');
+      expect(text).toContain('Final');
+    }));
+
+    it('merges multi-metric cache while keeping five_percent accessible', () => {
+      component.runPlanner();
+      const cached: MultiMetricPlanResult = {
+        reference_year: 2024,
+        reference_month: 1,
+        n_months: 6,
+        metrics: { five_percent: fivePercentPlanResult },
+      };
+      expect(component.multiMetricResult).toEqual(cached);
+      expect(component.selectedMetricPlan?.required_change).toBe(5);
+    });
+
+    it('renders all planned metrics from multiMetricResult.metrics', () => {
+      const ttsPlan: MetricPlanResult = {
+        ...fivePercentPlanResult,
+        metric_id: 'tts',
+        unit: 'min',
+        direction: 'lower_is_better',
+        current_chain: 6.2,
+        target: 4.5,
+        final_chain: 4.4,
+      };
+      component.multiMetricResult = {
+        reference_year: 2024,
+        reference_month: 1,
+        n_months: 6,
+        metrics: { five_percent: fivePercentPlanResult, tts: ttsPlan },
+      };
+      fixture.detectChanges();
+
+      expect(getPlannedMetricResults(component.multiMetricResult).map((p) => p.metric_id)).toEqual([
+        'five_percent',
+        'tts',
+      ]);
+
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('Results — 5% Score');
+      expect(text).toContain('Results — Time To Serve');
+    });
+  });
+});

@@ -1,0 +1,47 @@
+@if (metricConfig; as metric) {
+  @if (baseline) {
+    <div class="store-chips">
+      @for (store of baseline.stores; track store.store_id) {
+        <mat-chip
+          [highlighted]="isStoreSelected(store.store_id)"
+          (click)="toggleStore(store.store_id)"
+        >
+          {{ store.store_id }}
+        </mat-chip>
+      }
+    </div>
+  }
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Store</th>
+          @for (period of periods; track period.year + '-' + period.month) {
+            <th>{{ periodLabel(period) }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (projection of projections; track projection.store_id) {
+          <tr>
+            <th>{{ projection.store_id }}</th>
+            @for (period of periods; track period.year + '-' + period.month) {
+              <td [style.background-color]="cellColor(scoreForStore(projection, period))">
+                {{ formatMetricValue(scoreForStore(projection, period), metric) }}
+              </td>
+            }
+          </tr>
+        }
+        <tr class="chain-row">
+          <th>Chain</th>
+          @for (period of periods; track period.year + '-' + period.month) {
+            <td [style.background-color]="cellColor(chainScoreForPeriod(period))">
+              {{ formatMetricValue(chainScoreForPeriod(period), metric) }}
+            </td>
+          }
+        </tr>
+      </tbody>
+    </table>
+  </div>
+}

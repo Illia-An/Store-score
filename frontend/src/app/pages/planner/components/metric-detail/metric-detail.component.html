@@ -1,0 +1,38 @@
+@if (planResult && metric; as m) {
+  <div class="detail-header">
+    <h3 class="detail-title">{{ m.label }}</h3>
+    <span class="direction-badge" [class]="directionBadgeClass(m)">
+      {{ directionLabel(m) }}
+    </span>
+    <span class="unit-badge">{{ m.unit }}</span>
+  </div>
+
+  <div class="detail-grid">
+    <div class="detail-item">
+      <span>Current</span>
+      <strong>{{ formatMetricValue(planResult.current_chain, m) }}</strong>
+    </div>
+    <div class="detail-item">
+      <span>Target</span>
+      <strong>{{ formatMetricValue(planResult.target, m) }}</strong>
+    </div>
+    <div class="detail-item">
+      <span>Final</span>
+      <strong>{{ formatMetricValue(planResult.final_chain, m) }}</strong>
+    </div>
+    <div class="detail-item">
+      <span>{{ requiredChangeLabel(m) }}</span>
+      <strong>{{ formatChangeValue(planResult.required_change, m) }}</strong>
+    </div>
+    <div class="detail-item">
+      <span>{{ achievableChangeLabel(m) }}</span>
+      <strong>{{ formatChangeValue(planResult.achievable_change, m) }}</strong>
+    </div>
+    <div class="detail-item">
+      <span>Feasible</span>
+      <mat-chip [highlighted]="planResult.feasible">
+        {{ planResult.feasible ? 'Yes' : 'No' }}
+      </mat-chip>
+    </div>
+  </div>
+}

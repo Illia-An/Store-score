@@ -1,0 +1,60 @@
+@if (showModeSelector) {
+  <div class="mode-bar">
+    <span class="mode-label">View</span>
+    <mat-button-toggle-group
+      class="mode-toggle"
+      [value]="visualizationMode"
+      (change)="onModeChange($event.value)"
+      aria-label="Visualization view"
+    >
+      <mat-button-toggle value="metric">Metric View</mat-button-toggle>
+      <mat-button-toggle value="store">Store View</mat-button-toggle>
+    </mat-button-toggle-group>
+  </div>
+}
+
+@if (visualizationMode === 'metric') {
+  @if (hasPlannedMetrics) {
+    <mat-card class="panel">
+      <mat-card-header>
+        <mat-card-title>Metrics overview</mat-card-title>
+        <mat-card-subtitle>All planned metrics at chain level</mat-card-subtitle>
+      </mat-card-header>
+      <mat-card-content>
+        <app-metric-overview [planResult]="multiMetricResult!" />
+      </mat-card-content>
+    </mat-card>
+
+    @for (plan of plannedMetricResults; track plan.metric_id) {
+      @let metric = metricConfigForPlan(plan);
+      <mat-card class="panel">
+        <mat-card-header>
+          <mat-card-title>
+            Results — {{ metric.label }}
+            @if (referencePeriodLabel) {
+              {{ referencePeriodLabel }}
+            }
+          </mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          <app-metric-detail [planResult]="plan" />
+          <app-metric-chart [planResult]="plan" />
+        </mat-card-content>
+      </mat-card>
+    }
+  }
+} @else {
+  @if (hasPlannedMetrics) {
+    <mat-card class="panel">
+      <mat-card-header>
+        <mat-card-title>Store comparison</mat-card-title>
+        <mat-card-subtitle>Per-store trajectories across metrics</mat-card-subtitle>
+      </mat-card-header>
+      <mat-card-content>
+        <app-store-metric-table [planResult]="multiMetricResult!" />
+      </mat-card-content>
+    </mat-card>
+  } @else {
+    <p class="empty-hint">Run the planner to see store comparison.</p>
+  }
+}

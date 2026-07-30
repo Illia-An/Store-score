@@ -1,0 +1,27 @@
+.table-wrap {
+  overflow: auto;
+}
+
+.data-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.8rem;
+
+  th,
+  td {
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    padding: 0.4rem 0.5rem;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  thead th {
+    background: #fafafa;
+    font-weight: 600;
+  }
+
+  tbody th {
+    text-align: left;
+    background: #fafafa;
+  }
+}

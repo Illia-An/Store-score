@@ -1,0 +1,47 @@
+@if (rows.length) {
+  <div class="overview-grid">
+    @for (row of rows; track row.metric.id) {
+      <mat-card class="overview-card" [class.unplanned]="!row.plan">
+        <mat-card-header>
+          <mat-card-title>{{ row.metric.label }}</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          @if (row.plan; as plan) {
+            <div class="overview-fields">
+              <div class="field">
+                <span class="field-label">Current</span>
+                <strong>{{ formatMetricValue(plan.current_chain, row.metric) }}</strong>
+              </div>
+              <div class="field">
+                <span class="field-label">Target</span>
+                <strong>{{ formatMetricValue(plan.target, row.metric) }}</strong>
+              </div>
+              <div class="field">
+                <span class="field-label">Final</span>
+                <strong>{{ formatMetricValue(plan.final_chain, row.metric) }}</strong>
+              </div>
+              <div class="field">
+                <span class="field-label">{{ requiredChangeLabel(row.metric) }}</span>
+                <strong>{{ formatChangeValue(plan.required_change, row.metric) }}</strong>
+              </div>
+              <div class="field">
+                <span class="field-label">{{ achievableChangeLabel(row.metric) }}</span>
+                <strong>{{ formatChangeValue(plan.achievable_change, row.metric) }}</strong>
+              </div>
+              <div class="field">
+                <span class="field-label">Status</span>
+                <mat-chip [highlighted]="statusHighlighted(plan)">
+                  {{ statusLabel(plan) }}
+                </mat-chip>
+              </div>
+            </div>
+          } @else {
+            <p class="empty-hint">Not planned</p>
+          }
+        </mat-card-content>
+      </mat-card>
+    }
+  </div>
+} @else {
+  <p class="empty-hint">Run the planner to see metrics overview.</p>
+}

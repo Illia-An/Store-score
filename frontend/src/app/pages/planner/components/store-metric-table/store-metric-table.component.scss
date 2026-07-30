@@ -1,0 +1,40 @@
+.table-wrap {
+  overflow: auto;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 8px;
+}
+
+.store-metric-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+
+  th,
+  td {
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  thead th {
+    background: #fafafa;
+    font-weight: 600;
+  }
+
+  .store-cell {
+    font-weight: 600;
+    background: #fafafa;
+    white-space: nowrap;
+  }
+
+  .trajectory-cell {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.empty-hint {
+  margin: 0;
+  font-size: 0.875rem;
+  color: rgba(0, 0, 0, 0.6);
+}

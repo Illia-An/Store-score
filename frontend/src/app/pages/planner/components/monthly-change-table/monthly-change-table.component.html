@@ -1,0 +1,26 @@
+@if (hasData) {
+  @if (metricConfig; as metric) {
+    <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Store</th>
+          @for (period of periods; track period.year + '-' + period.month) {
+            <th>{{ periodLabel(period) }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows; track row.store_id) {
+          <tr>
+            <th>{{ row.store_id }}</th>
+            @for (change of row.changes; track $index) {
+              <td>{{ formatMetricValue(change, metric) }}</td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+}

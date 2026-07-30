@@ -1,0 +1,36 @@
+@if (rows.length) {
+  <div class="table-wrap">
+    <table class="store-metric-table">
+      <thead>
+        <tr>
+          <th>Store</th>
+          <th>Metric</th>
+          <th>Current → Target → Final</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows; track row.store_id) {
+          @for (entry of row.metrics; track entry.metric.id; let first = $first) {
+            <tr>
+              @if (first) {
+                <th class="store-cell" [attr.rowspan]="row.metrics.length">{{ row.store_id }}</th>
+              }
+              <td class="metric-cell">{{ entry.metric.label }}</td>
+              <td class="trajectory-cell">
+                {{ trajectoryLabel(entry.current, entry.plan.target, entry.final, entry.metric) }}
+              </td>
+              <td class="status-cell">
+                <mat-chip [highlighted]="entry.plan.feasible">
+                  {{ statusLabel(entry.plan.feasible) }}
+                </mat-chip>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+} @else {
+  <p class="empty-hint">No store projections available.</p>
+}

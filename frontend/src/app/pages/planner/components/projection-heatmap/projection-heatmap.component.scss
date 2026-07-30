@@ -1,0 +1,48 @@
+.store-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  max-height: 120px;
+  overflow: auto;
+
+  mat-chip {
+    cursor: pointer;
+  }
+}
+
+.table-wrap {
+  overflow: auto;
+}
+
+.data-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.8rem;
+
+  th,
+  td {
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    padding: 0.4rem 0.5rem;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  thead th {
+    background: #fafafa;
+    font-weight: 600;
+  }
+
+  tbody th {
+    text-align: left;
+    background: #fafafa;
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+
+  .chain-row th,
+  .chain-row td {
+    font-weight: 600;
+  }
+}

@@ -1,282 +1,749 @@
 import { DecimalPipe } from '@angular/common';
+
 import { Component, OnInit, inject } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { MatTableModule } from '@angular/material/table';
-import { MatChipsModule } from '@angular/material/chips';
-import { catchError, finalize } from 'rxjs/operators';
 
 import {
+
+  AbstractControl,
+
+  FormBuilder,
+
+  ReactiveFormsModule,
+
+  ValidationErrors,
+
+  ValidatorFn,
+
+  Validators,
+
+} from '@angular/forms';
+
+import { MatButtonModule } from '@angular/material/button';
+
+import { MatCardModule } from '@angular/material/card';
+
+import { MatFormFieldModule } from '@angular/material/form-field';
+
+import { MatInputModule } from '@angular/material/input';
+
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+
+import { MatSelectModule } from '@angular/material/select';
+
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+
+import { MatTableModule } from '@angular/material/table';
+
+import { catchError, finalize } from 'rxjs/operators';
+
+
+
+import {
+
+  DEFAULT_METRIC_ID,
+
+  directionBadgeClass,
+
+  directionLabelWithArrow,
+
+  formatCurrentValue,
+
+  formatMetricValue,
+
+  getMetricConfig,
+
+  isTargetImprovingInDirection,
+
+  METRIC_CONFIG,
+
+  MetricConfig,
+
+  MetricId,
+
+  metricInputStep,
+
+  storeScoreColumnLabel,
+
+  TARGET_MUST_IMPROVE_MESSAGE,
+
+} from '../../core/models/metric.config';
+
+import {
+
   ApiError,
+
   BaselineResponse,
-  DEFAULT_PLAN_REQUEST,
-  MonthScore,
-  PlanRequest,
-  PlanResponse,
+
+  buildMultiMetricPlanRequest,
+
+  DEFAULT_SHARED_PARAMS,
+
+  downloadPlanExport,
+
+  MetricBaselineSummary,
+
+  MetricPlanResult,
+
+  mergeMultiMetricPlanResults,
+
+  MultiMetricBaselineResponse,
+
+  MultiMetricPlanRequest,
+
+  MultiMetricPlanResult,
+
   ReferencePeriods,
-  StoreProjection,
+
 } from '../../core/models/planning.models';
+
 import { PlanningApiService } from '../../core/services/planning-api.service';
 
+import { PlannerVisualizationComponent, VisualizationMode } from './components/planner-visualization/planner-visualization.component';
+
+
+
 @Component({
+
   selector: 'app-planner',
+
   standalone: true,
+
   imports: [
+
     ReactiveFormsModule,
+
     DecimalPipe,
+
     MatCardModule,
+
     MatFormFieldModule,
+
     MatInputModule,
+
     MatSelectModule,
+
     MatButtonModule,
+
     MatTableModule,
+
     MatProgressSpinnerModule,
+
     MatSnackBarModule,
-    MatChipsModule,
+
+    PlannerVisualizationComponent,
+
   ],
+
   templateUrl: './planner.component.html',
+
   styleUrl: './planner.component.scss',
+
 })
+
 export class PlannerComponent implements OnInit {
+
   private readonly api = inject(PlanningApiService);
+
   private readonly snackBar = inject(MatSnackBar);
+
   private readonly fb = inject(FormBuilder);
 
+
+
+  readonly metricOptions = METRIC_CONFIG;
+
+  readonly directionLabelWithArrow = directionLabelWithArrow;
+
+  readonly formatCurrentValue = formatCurrentValue;
+
+  readonly storeScoreColumnLabel = storeScoreColumnLabel;
+
+  readonly formatMetricValue = formatMetricValue;
+
+  readonly metricInputStep = metricInputStep;
+
+  readonly directionBadgeClass = directionBadgeClass;
+
+  readonly targetMustImproveMessage = TARGET_MUST_IMPROVE_MESSAGE;
+
+
+
   loadingPeriods = false;
+
   loadingBaseline = false;
+
   runningPlanner = false;
+
   exporting = false;
 
+
+
   periods: ReferencePeriods | null = null;
+
   baseline: BaselineResponse | null = null;
-  planResult: PlanResponse | null = null;
+
+  metricsOverview: MultiMetricBaselineResponse | null = null;
+
+  multiMetricResult: MultiMetricPlanResult | null = null;
+
+  selectedMetricId: MetricId = DEFAULT_METRIC_ID;
+
+  visualizationMode: VisualizationMode = 'metric';
+
+
+
+  metricForm = this.fb.group({
+
+    metricId: [DEFAULT_METRIC_ID as MetricId, Validators.required],
+
+  });
+
+
 
   storeColumns = ['store_id', 'weight', 'score'];
+
   selectedStoreIds: number[] = [];
 
+
+
   referenceForm = this.fb.group({
-    year: [DEFAULT_PLAN_REQUEST.reference_year, Validators.required],
-    month: [DEFAULT_PLAN_REQUEST.reference_month, Validators.required],
+
+    year: [2024, Validators.required],
+
+    month: [1, Validators.required],
+
   });
+
+
 
   plannerForm = this.fb.group({
-    target_score: [DEFAULT_PLAN_REQUEST.target_score, [Validators.required, Validators.min(0), Validators.max(100)]],
-    n_months: [DEFAULT_PLAN_REQUEST.n_months, [Validators.required, Validators.min(1), Validators.max(60)]],
-    max_monthly_improve: [DEFAULT_PLAN_REQUEST.max_monthly_improve, [Validators.required, Validators.min(0.1)]],
-    priority_power: [DEFAULT_PLAN_REQUEST.priority_power, [Validators.required, Validators.min(0.1)]],
-    trajectory: [DEFAULT_PLAN_REQUEST.trajectory, Validators.required],
-    power: [DEFAULT_PLAN_REQUEST.power, [Validators.required, Validators.min(0.1)]],
-    growth_factor: [DEFAULT_PLAN_REQUEST.growth_factor, [Validators.required, Validators.min(0), Validators.max(1)]],
+
+    target_score: [75, [Validators.required]],
+
+    n_months: [6, [Validators.required, Validators.min(1), Validators.max(60)]],
+
+    max_monthly_improve: [4, [Validators.required, Validators.min(0.01)]],
+
+    priority_power: [DEFAULT_SHARED_PARAMS.priority_power, [Validators.required, Validators.min(0.1)]],
+
+    trajectory: [DEFAULT_SHARED_PARAMS.trajectory, Validators.required],
+
+    power: [DEFAULT_SHARED_PARAMS.power, [Validators.required, Validators.min(0.1)]],
+
+    growth_factor: [DEFAULT_SHARED_PARAMS.growth_factor, [Validators.required, Validators.min(0), Validators.max(1)]],
+
   });
 
+
+
   trajectoryOptions = [
+
     { value: 'uniform', label: 'Uniform' },
+
     { value: 'front_loaded', label: 'Front loaded' },
+
     { value: 'accelerated', label: 'Accelerated' },
+
   ] as const;
 
+
+
   ngOnInit(): void {
-    this.loadReferencePeriods();
-    this.referenceForm.valueChanges.subscribe(() => {
-      this.loadBaseline();
+
+    this.applyMetricDefaults(this.selectedMetricId);
+
+    this.metricForm.controls.metricId.valueChanges.subscribe((metricId) => {
+
+      if (metricId) {
+
+        this.onMetricChange(metricId);
+
+      }
+
     });
+
+    this.referenceForm.valueChanges.subscribe(() => {
+
+      this.loadBaseline(true);
+
+    });
+
+    this.loadReferencePeriods();
+
   }
+
+
+
+  get selectedMetricConfig(): MetricConfig {
+
+    return getMetricConfig(this.selectedMetricId);
+
+  }
+
+
 
   get availableYears(): number[] {
+
     return this.periods?.years ?? [];
+
   }
+
+
 
   get availableMonths(): number[] {
+
     const year = this.referenceForm.value.year;
+
     if (!this.periods || year == null) {
+
       return [];
+
     }
+
     return this.periods.months_by_year[String(year)] ?? [];
+
   }
 
-  get heatmapPeriods(): MonthScore[] {
-    if (!this.planResult?.projections.length) {
-      return [];
-    }
-    return this.planResult.projections[0].months;
+
+
+  get selectedMetricPlan(): MetricPlanResult | null {
+
+    return this.multiMetricResult?.metrics[this.selectedMetricId] ?? null;
+
   }
 
-  get filteredProjections(): StoreProjection[] {
-    if (!this.planResult) {
-      return [];
-    }
-    if (!this.selectedStoreIds.length) {
-      return this.planResult.projections.slice(0, 10);
-    }
-    return this.planResult.projections.filter((p) => this.selectedStoreIds.includes(p.store_id));
+
+
+  metricOverviewEntry(metricId: MetricId): MetricBaselineSummary | null {
+
+    return this.metricsOverview?.metrics[metricId] ?? null;
+
   }
+
+
+
+  onMetricChange(metricId: MetricId): void {
+
+    if (metricId === this.selectedMetricId) {
+
+      return;
+
+    }
+
+    this.selectedMetricId = metricId;
+
+    this.metricForm.controls.metricId.setValue(metricId, { emitEvent: false });
+
+    this.applyMetricDefaults(metricId);
+
+    this.loadBaseline(false);
+
+  }
+
+
+
+  onStoreSelectionChange(storeId: number): void {
+
+    if (this.selectedStoreIds.includes(storeId)) {
+
+      this.selectedStoreIds = this.selectedStoreIds.filter((id) => id !== storeId);
+
+    } else {
+
+      this.selectedStoreIds = [...this.selectedStoreIds, storeId];
+
+    }
+
+  }
+
+
 
   loadReferencePeriods(): void {
+
     this.loadingPeriods = true;
+
     this.api
+
       .getReferencePeriods()
+
       .pipe(
+
         catchError((err) => PlanningApiService.toError$(err)),
+
         finalize(() => (this.loadingPeriods = false)),
+
       )
+
       .subscribe({
+
         next: (periods) => {
+
           this.periods = periods;
-          if (periods.years.length) {
-            const latestYear = periods.years[periods.years.length - 1];
-            const months = periods.months_by_year[String(latestYear)] ?? [];
-            const latestMonth = months.length ? months[months.length - 1] : 1;
-            this.referenceForm.patchValue({ year: latestYear, month: latestMonth }, { emitEvent: true });
-          }
+
+          this.applyDefaultReferencePeriod(periods);
+
+          this.loadBaseline(true);
+
         },
+
         error: (err: ApiError) => this.showError(err.message),
+
       });
+
   }
 
-  loadBaseline(): void {
+
+
+  loadBaseline(clearPlanResults = true): void {
+
     const year = this.referenceForm.value.year;
+
     const month = this.referenceForm.value.month;
+
     if (year == null || month == null) {
+
       return;
+
     }
+
+
+
+    if (clearPlanResults) {
+
+      this.multiMetricResult = null;
+
+    }
+
+
 
     this.loadingBaseline = true;
-    this.planResult = null;
+
     this.api
-      .getBaseline(year, month)
+
+      .getBaseline(year, month, this.selectedMetricId)
+
       .pipe(
+
         catchError((err) => PlanningApiService.toError$(err)),
+
         finalize(() => (this.loadingBaseline = false)),
+
       )
+
       .subscribe({
+
         next: (baseline) => {
+
           this.baseline = baseline;
+
           this.selectedStoreIds = baseline.stores.slice(0, 5).map((s) => s.store_id);
+
+          this.refreshTargetValidators();
+
         },
+
         error: (err: ApiError) => {
+
           this.baseline = null;
+
+          this.refreshTargetValidators();
+
           this.showError(err.message);
+
         },
+
       });
+
+
+
+    this.api.getAllMetricsBaseline(year, month).subscribe({
+
+      next: (overview) => {
+
+        this.metricsOverview = overview;
+
+      },
+
+      error: () => {
+
+        this.metricsOverview = null;
+
+      },
+
+    });
+
   }
+
+
 
   runPlanner(): void {
+
     if (this.referenceForm.invalid || this.plannerForm.invalid) {
+
       return;
+
     }
 
+
+
     const request = this.buildPlanRequest();
+
     this.runningPlanner = true;
+
     this.api
-      .createPlan(request)
+
+      .runMultiMetricPlan(request)
+
       .pipe(
+
         catchError((err) => PlanningApiService.toError$(err)),
+
         finalize(() => (this.runningPlanner = false)),
+
       )
+
       .subscribe({
+
         next: (result) => {
-          this.planResult = result;
-          this.showMessage('Planner completed successfully');
+
+          this.multiMetricResult = mergeMultiMetricPlanResults(this.multiMetricResult, result);
+
+          this.showMessage(`${this.selectedMetricConfig.label} planner completed`);
+
         },
+
         error: (err: ApiError) => this.showError(err.message),
+
       });
+
   }
+
+
 
   exportPlan(): void {
+
     if (this.referenceForm.invalid || this.plannerForm.invalid) {
+
       return;
+
     }
+
+
 
     const request = this.buildPlanRequest();
+
     this.exporting = true;
+
     this.api
-      .exportPlan(request)
+
+      .exportMultiMetricPlan(request)
+
       .pipe(
+
         catchError((err) => PlanningApiService.toError$(err)),
+
         finalize(() => (this.exporting = false)),
+
       )
+
       .subscribe({
-        next: (blob) => {
-          const url = URL.createObjectURL(blob);
-          const anchor = document.createElement('a');
-          anchor.href = url;
-          anchor.download = `store_planning_results_${request.reference_year}_${String(request.reference_month).padStart(2, '0')}.xlsx`;
-          anchor.click();
-          URL.revokeObjectURL(url);
+
+        next: ({ blob, filename }) => {
+
+          downloadPlanExport(blob, filename);
+
         },
+
         error: (err: ApiError) => this.showError(err.message),
+
       });
+
   }
+
+
 
   resetApp(): void {
-    this.planResult = null;
+
+    this.multiMetricResult = null;
+
     this.baseline = null;
-    this.plannerForm.reset(DEFAULT_PLAN_REQUEST);
+
+    this.metricsOverview = null;
+
+    this.selectedMetricId = DEFAULT_METRIC_ID;
+
+    this.visualizationMode = 'metric';
+
+    this.metricForm.patchValue({ metricId: DEFAULT_METRIC_ID });
+
+    this.applyMetricDefaults(this.selectedMetricId);
+
+    this.plannerForm.patchValue({
+
+      n_months: 6,
+
+      priority_power: DEFAULT_SHARED_PARAMS.priority_power,
+
+      trajectory: DEFAULT_SHARED_PARAMS.trajectory,
+
+      power: DEFAULT_SHARED_PARAMS.power,
+
+      growth_factor: DEFAULT_SHARED_PARAMS.growth_factor,
+
+    });
+
     this.loadReferencePeriods();
+
   }
 
-  periodLabel(period: MonthScore): string {
-    return `${period.month}/${period.year}`;
-  }
 
-  scoreForStore(projection: StoreProjection, period: MonthScore): number | null {
-    const match = projection.months.find(
-      (m) => m.year === period.year && m.month === period.month,
-    );
-    return match?.score ?? null;
-  }
 
-  chainScoreForPeriod(period: MonthScore): number | null {
-    const match = this.planResult?.chain_trajectory.find(
-      (m) => m.year === period.year && m.month === period.month,
-    );
-    return match?.score ?? null;
-  }
+  private applyDefaultReferencePeriod(periods: ReferencePeriods): void {
 
-  heatmapColor(score: number | null): string {
-    if (score == null || Number.isNaN(score)) {
-      return '#f5f5f5';
+    if (!periods.years.length) {
+
+      return;
+
     }
-    const clamped = Math.max(0, Math.min(100, score));
-    const hue = (clamped / 100) * 120;
-    return `hsl(${hue} 70% 85%)`;
+
+    const latestYear = periods.years[periods.years.length - 1];
+
+    const months = periods.months_by_year[String(latestYear)] ?? [];
+
+    const latestMonth = months.length ? months[months.length - 1] : 1;
+
+    this.referenceForm.patchValue({ year: latestYear, month: latestMonth }, { emitEvent: false });
+
   }
 
-  toggleStoreSelection(storeId: number): void {
-    if (this.selectedStoreIds.includes(storeId)) {
-      this.selectedStoreIds = this.selectedStoreIds.filter((id) => id !== storeId);
-    } else {
-      this.selectedStoreIds = [...this.selectedStoreIds, storeId];
-    }
+
+
+  private applyMetricDefaults(metricId: MetricId): void {
+
+    const config = getMetricConfig(metricId);
+
+    this.plannerForm.controls.target_score.setValue(config.defaultTarget);
+
+    this.plannerForm.controls.max_monthly_improve.setValue(config.defaultMonthlyCap);
+
+    this.refreshTargetValidators();
+
   }
 
-  private buildPlanRequest(): PlanRequest {
+
+
+  private refreshTargetValidators(): void {
+
+    const config = getMetricConfig(this.selectedMetricId);
+
+    const currentChain = this.baseline?.chain_score;
+
+    const targetControl = this.plannerForm.controls.target_score;
+
+    targetControl.setValidators([
+
+      Validators.required,
+
+      Validators.min(config.floor),
+
+      Validators.max(config.ceiling),
+
+      targetImprovesInDirectionValidator(config, currentChain),
+
+    ]);
+
+    targetControl.updateValueAndValidity();
+
+  }
+
+
+
+  private buildPlanRequest(): MultiMetricPlanRequest {
+
     const ref = this.referenceForm.getRawValue();
+
     const params = this.plannerForm.getRawValue();
-    return {
-      reference_year: ref.year!,
-      reference_month: ref.month!,
-      target_score: params.target_score!,
-      n_months: params.n_months!,
-      max_monthly_improve: params.max_monthly_improve!,
-      priority_power: params.priority_power!,
-      trajectory: params.trajectory!,
-      power: params.power!,
-      growth_factor: params.growth_factor!,
-    };
+
+    return buildMultiMetricPlanRequest(
+
+      ref.year!,
+
+      ref.month!,
+
+      params.n_months!,
+
+      { [this.selectedMetricId]: params.target_score! },
+
+      {
+
+        max_monthly_improve: params.max_monthly_improve!,
+
+        priority_power: params.priority_power!,
+
+        trajectory: params.trajectory!,
+
+        power: params.power!,
+
+        growth_factor: params.growth_factor!,
+
+      },
+
+    );
+
   }
+
+
 
   private showError(message: string): void {
+
     this.snackBar.open(message, 'Close', { duration: 8000, panelClass: 'error-snackbar' });
+
   }
 
+
+
   private showMessage(message: string): void {
+
     this.snackBar.open(message, 'Close', { duration: 4000 });
+
   }
+
 }
+
+
+
+function targetImprovesInDirectionValidator(
+
+  metric: MetricConfig,
+
+  currentChain: number | undefined,
+
+): ValidatorFn {
+
+  return (control: AbstractControl): ValidationErrors | null => {
+
+    if (currentChain == null || control.value == null || control.value === '') {
+
+      return null;
+
+    }
+
+    const target = Number(control.value);
+
+    if (!Number.isFinite(target)) {
+
+      return null;
+
+    }
+
+    return isTargetImprovingInDirection(target, currentChain, metric)
+
+      ? null
+
+      : { targetDirection: true };
+
+  };
+
+}
+
+

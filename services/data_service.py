@@ -3,18 +3,72 @@ from __future__ import annotations
 from typing import BinaryIO
 
 import pandas as pd
-from sqlalchemy.engine import Engine
-from sqlalchemy.engine import Connection
+from sqlalchemy.engine import Connection, Engine
 
 from adapters.excel_adapter import read_store_excel
 from db.load import load_store_month_kpis
 from models.errors import AppError, InsufficientDataError
-from models.types import PreparedData, Reference
+from models.metrics import (
+    DEFAULT_METRIC_ID,
+    FIVE_PERCENT,
+    SQL_PREPARE_METRICS,
+    MetricSpec,
+    get_metric,
+)
+from models.types import PreparedData, PreparedMetricData, Reference
 from services.data_readiness import validate_loaded_kpis
 
 
+def _equal_weight_metric_matrices(
+    wide: pd.DataFrame,
+    spec: MetricSpec,
+) -> PreparedMetricData:
+    """Pivot one KPI column and attach equal store weights plus a chain row."""
+    values = wide.pivot(
+        index="StoreID", columns=["Year", "Month"], values=spec.column
+    )
+    values.columns.names = ["TheYear", "TheMonth"]
+
+    weights = pd.DataFrame(index=values.index, columns=values.columns, dtype=float)
+    chain_values: dict[tuple[int, int], float] = {}
+    chain_weights: dict[tuple[int, int], float] = {}
+
+    for col in values.columns:
+        valid = values[col].notna()
+        store_count = int(valid.sum())
+        if store_count == 0:
+            chain_values[col] = float("nan")
+            chain_weights[col] = float("nan")
+            continue
+
+        weights.loc[valid, col] = 1.0 / store_count
+        chain_values[col] = float(values.loc[valid, col].mean())
+        chain_weights[col] = 1.0
+
+    values.loc["chain"] = pd.Series(chain_values)
+    weights.loc["chain"] = pd.Series(chain_weights)
+
+    return PreparedMetricData(metric_spec=spec, values=values, weights=weights)
+
+
+def _kpi_wide_to_prepared(wide: pd.DataFrame) -> PreparedData:
+    """Convert SQL wide KPI frame into multi-metric prepared matrices.
+
+    Prepares every spec in :data:`~models.metrics.SQL_PREPARE_METRICS` whose
+    column is present. The planner / API continue to read five_percent only via
+    ``df_pct`` / ``df_weights``.
+    """
+    metrics: dict[str, PreparedMetricData] = {}
+    for spec in SQL_PREPARE_METRICS:
+        if spec.column not in wide.columns:
+            continue
+        metrics[spec.id] = _equal_weight_metric_matrices(wide, spec)
+
+    return PreparedData.from_metric_map(df=wide, metrics=metrics)
+
+
 def load_and_prepare(source: BinaryIO | str) -> PreparedData:
-    """Load Excel data and compute volume-weighted store scores."""
+    """Load Excel data and compute volume-weighted store scores (five_percent only)."""
     df = read_store_excel(source)
 
     df_top_answers = df["TopAnswers"].copy()
@@ -26,34 +80,13 @@ def load_and_prepare(source: BinaryIO | str) -> PreparedData:
     df_weights = df_n_answers / df_n_answers.loc["chain", :]
     df_pct = 100 * df_top_answers / df_n_answers
 
-    return PreparedData(df=df, df_weights=df_weights, df_pct=df_pct)
-
-
-def _kpi_wide_to_prepared(wide: pd.DataFrame) -> PreparedData:
-    """Convert SQL wide KPI frame to planner-ready weights and score matrices."""
-    df_pct = wide.pivot(index="StoreID", columns=["Year", "Month"], values="5Percent")
-    df_pct.columns.names = ["TheYear", "TheMonth"]
-
-    df_weights = pd.DataFrame(index=df_pct.index, columns=df_pct.columns, dtype=float)
-    chain_pct: dict[tuple[int, int], float] = {}
-    chain_weights: dict[tuple[int, int], float] = {}
-
-    for col in df_pct.columns:
-        valid = df_pct[col].notna()
-        store_count = int(valid.sum())
-        if store_count == 0:
-            chain_pct[col] = float("nan")
-            chain_weights[col] = float("nan")
-            continue
-
-        df_weights.loc[valid, col] = 1.0 / store_count
-        chain_pct[col] = float(df_pct.loc[valid, col].mean())
-        chain_weights[col] = 1.0
-
-    df_pct.loc["chain"] = pd.Series(chain_pct)
-    df_weights.loc["chain"] = pd.Series(chain_weights)
-
-    return PreparedData(df=wide, df_weights=df_weights, df_pct=df_pct)
+    five_percent = PreparedMetricData(
+        metric_spec=FIVE_PERCENT,
+        values=df_pct,
+        weights=df_weights,
+        metadata={"source": "excel", "weighting": "response_volume"},
+    )
+    return PreparedData.from_metric_map(df=df, metrics={FIVE_PERCENT.id: five_percent})
 
 
 def load_and_prepare_from_db(
@@ -62,7 +95,7 @@ def load_and_prepare_from_db(
     connection: Connection | None = None,
     store_id_max: int | None = None,
 ) -> PreparedData:
-    """Load KPI data from SQL Server and prepare equal-weight score matrices."""
+    """Load KPI data from SQL Server and prepare equal-weight metric matrices."""
     try:
         wide = load_store_month_kpis(
             engine=engine,
@@ -109,3 +142,31 @@ def get_reference_series(
     pct = df_pct.loc[:, ref].iloc[:-1]
     valid = pct.notna() & weights.notna()
     return weights[valid], pct[valid]
+
+
+def get_prepared_metric(
+    prepared: PreparedData,
+    metric_id: str = DEFAULT_METRIC_ID,
+) -> PreparedMetricData:
+    """Return prepared matrices for ``metric_id`` (defaults to five_percent)."""
+    # Ensure the id is known to the global registry when callers pass literals.
+    get_metric(metric_id)
+    return prepared.get_metric(metric_id)
+
+
+def get_reference_series_for_metric(
+    prepared: PreparedData,
+    ref: Reference,
+    metric_id: str = DEFAULT_METRIC_ID,
+) -> tuple[pd.Series, pd.Series]:
+    """Metric-aware reference series; public helpers above stay unchanged."""
+    return get_prepared_metric(prepared, metric_id).baseline_series(ref)
+
+
+def get_chain_score_for_metric(
+    prepared: PreparedData,
+    ref: Reference,
+    metric_id: str = DEFAULT_METRIC_ID,
+) -> float:
+    """Chain row value for ``metric_id`` at ``ref``."""
+    return get_chain_score(get_prepared_metric(prepared, metric_id).values, ref)

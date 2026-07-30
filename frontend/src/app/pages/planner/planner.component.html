@@ -1,0 +1,243 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <h1>Store Planning</h1>
+      <p class="subtitle">Customer satisfaction score allocation across the store chain</p>
+    </div>
+    <button mat-stroked-button type="button" (click)="resetApp()">Reset</button>
+  </header>
+
+  @if (loadingPeriods) {
+    <div class="loading-center">
+      <mat-spinner diameter="40"></mat-spinner>
+    </div>
+  } @else {
+    <div class="layout">
+      <mat-card class="panel baseline-panel">
+        <mat-card-header>
+          <mat-card-title>Data &amp; Reference</mat-card-title>
+          <mat-card-subtitle>Baseline from SQL Server (equal-weight chain score)</mat-card-subtitle>
+        </mat-card-header>
+        <mat-card-content>
+          <form [formGroup]="referenceForm" class="reference-form">
+            <mat-form-field appearance="outline">
+              <mat-label>Reference year</mat-label>
+              <mat-select formControlName="year">
+                @for (year of availableYears; track year) {
+                  <mat-option [value]="year">{{ year }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Reference month</mat-label>
+              <mat-select formControlName="month">
+                @for (month of availableMonths; track month) {
+                  <mat-option [value]="month">{{ month }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </form>
+
+          @if (loadingBaseline) {
+            <div class="loading-inline"><mat-spinner diameter="28"></mat-spinner></div>
+          } @else if (baseline) {
+            <div class="metric">
+              <span class="metric-label">Current chain average</span>
+              <span class="metric-value">{{ baseline.chain_score | number: '1.1-2' }}%</span>
+            </div>
+            <p class="meta">
+              {{ baseline.summary.stores_with_score }} / {{ baseline.summary.stores_total }} stores with data
+            </p>
+
+            <div class="table-wrap">
+              <table mat-table [dataSource]="baseline.stores" class="stores-table">
+                <ng-container matColumnDef="store_id">
+                  <th mat-header-cell *matHeaderCellDef>Store</th>
+                  <td mat-cell *matCellDef="let row">{{ row.store_id }}</td>
+                </ng-container>
+                <ng-container matColumnDef="weight">
+                  <th mat-header-cell *matHeaderCellDef>Weight</th>
+                  <td mat-cell *matCellDef="let row">{{ row.weight | number: '1.4-4' }}</td>
+                </ng-container>
+                <ng-container matColumnDef="score">
+                  <th mat-header-cell *matHeaderCellDef>5% score</th>
+                  <td mat-cell *matCellDef="let row">{{ row.score | number: '1.1-2' }}</td>
+                </ng-container>
+                <tr mat-header-row *matHeaderRowDef="storeColumns"></tr>
+                <tr mat-row *matRowDef="let row; columns: storeColumns"></tr>
+              </table>
+            </div>
+          }
+        </mat-card-content>
+      </mat-card>
+
+      <div class="main-column">
+        <mat-card class="panel">
+          <mat-card-header>
+            <mat-card-title>Planner parameters</mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <form [formGroup]="plannerForm" class="planner-form">
+              <mat-form-field appearance="outline">
+                <mat-label>Target score</mat-label>
+                <input matInput type="number" formControlName="target_score" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Months</mat-label>
+                <input matInput type="number" formControlName="n_months" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Max monthly improve</mat-label>
+                <input matInput type="number" formControlName="max_monthly_improve" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Priority power</mat-label>
+                <input matInput type="number" formControlName="priority_power" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Trajectory</mat-label>
+                <mat-select formControlName="trajectory">
+                  @for (opt of trajectoryOptions; track opt.value) {
+                    <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Trajectory power</mat-label>
+                <input matInput type="number" formControlName="power" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Growth factor</mat-label>
+                <input matInput type="number" step="0.1" formControlName="growth_factor" />
+              </mat-form-field>
+            </form>
+
+            <div class="actions">
+              <button
+                mat-flat-button
+                color="primary"
+                type="button"
+                [disabled]="runningPlanner || !baseline"
+                (click)="runPlanner()"
+              >
+                @if (runningPlanner) {
+                  Running...
+                } @else {
+                  Run planner
+                }
+              </button>
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="exporting || !baseline"
+                (click)="exportPlan()"
+              >
+                @if (exporting) {
+                  Exporting...
+                } @else {
+                  Export Excel
+                }
+              </button>
+            </div>
+          </mat-card-content>
+        </mat-card>
+
+        @if (planResult) {
+          <mat-card class="panel">
+            <mat-card-header>
+              <mat-card-title>
+                Results {{ planResult.reference_month }}/{{ planResult.reference_year }}
+              </mat-card-title>
+            </mat-card-header>
+            <mat-card-content>
+              <div class="results-grid">
+                <div class="result-item">
+                  <span>Current</span>
+                  <strong>{{ planResult.summary.current_chain | number: '1.1-2' }}</strong>
+                </div>
+                <div class="result-item">
+                  <span>Target</span>
+                  <strong>{{ planResult.summary.target_score | number: '1.1-2' }}</strong>
+                </div>
+                <div class="result-item">
+                  <span>Required increase</span>
+                  <strong>{{ planResult.summary.required_weighted | number: '1.1-2' }}</strong>
+                </div>
+                <div class="result-item">
+                  <span>Achievable increase</span>
+                  <strong>{{ planResult.summary.achievable_weighted | number: '1.1-2' }}</strong>
+                </div>
+                <div class="result-item">
+                  <span>Final average</span>
+                  <strong>{{ planResult.summary.final_weighted | number: '1.1-2' }}</strong>
+                </div>
+                <div class="result-item">
+                  <span>Feasible</span>
+                  <mat-chip [highlighted]="planResult.summary.feasible">
+                    {{ planResult.summary.feasible ? 'Yes' : 'No' }}
+                  </mat-chip>
+                </div>
+              </div>
+            </mat-card-content>
+          </mat-card>
+
+          <mat-card class="panel">
+            <mat-card-header>
+              <mat-card-title>Store performance heatmap</mat-card-title>
+              <mat-card-subtitle>Click store chips to filter the heatmap</mat-card-subtitle>
+            </mat-card-header>
+            <mat-card-content>
+              @if (baseline) {
+                <div class="store-chips">
+                  @for (store of baseline.stores; track store.store_id) {
+                    <mat-chip
+                      [highlighted]="selectedStoreIds.includes(store.store_id)"
+                      (click)="toggleStoreSelection(store.store_id)"
+                    >
+                      {{ store.store_id }}
+                    </mat-chip>
+                  }
+                </div>
+              }
+
+              <div class="heatmap-wrap">
+                <table class="heatmap">
+                  <thead>
+                    <tr>
+                      <th>Store</th>
+                      @for (period of heatmapPeriods; track period.year + '-' + period.month) {
+                        <th>{{ periodLabel(period) }}</th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (projection of filteredProjections; track projection.store_id) {
+                      <tr>
+                        <th>{{ projection.store_id }}</th>
+                        @for (period of heatmapPeriods; track period.year + '-' + period.month) {
+                          <td
+                            [style.background-color]="heatmapColor(scoreForStore(projection, period))"
+                          >
+                            {{ scoreForStore(projection, period) | number: '1.1-1' }}
+                          </td>
+                        }
+                      </tr>
+                    }
+                    <tr class="chain-row">
+                      <th>Chain</th>
+                      @for (period of heatmapPeriods; track period.year + '-' + period.month) {
+                        <td [style.background-color]="heatmapColor(chainScoreForPeriod(period))">
+                          {{ chainScoreForPeriod(period) | number: '1.1-1' }}
+                        </td>
+                      }
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </mat-card-content>
+          </mat-card>
+        }
+      </div>
+    </div>
+  }
+</div>

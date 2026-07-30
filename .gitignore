@@ -14,6 +14,7 @@ wheels/
 # Environment & secrets
 .env
 .env.*
+!.env.example
 
 # Data files (keep sample data for onboarding)
 *.xlsx

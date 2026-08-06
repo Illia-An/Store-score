@@ -1,442 +1,218 @@
 <div class="page">
-
   <header class="page-header">
-
     <div>
-
       <h1>Store Planning</h1>
-
       <p class="subtitle">Multi-metric KPI allocation across the store chain</p>
-
     </div>
-
     <button mat-stroked-button type="button" (click)="resetApp()">Reset</button>
-
   </header>
-
-
-
   @if (loadingPeriods) {
-
     <div class="loading-center">
-
       <mat-spinner diameter="40"></mat-spinner>
-
     </div>
-
   } @else {
-
     <mat-card class="panel metric-bar">
-
       <mat-card-content>
-
         <form [formGroup]="metricForm" class="metric-bar-form">
-
           <mat-form-field appearance="outline" class="metric-bar-select">
-
             <mat-label>Select metric</mat-label>
-
             <mat-select formControlName="metricId">
-
               @for (metric of metricOptions; track metric.id) {
-
                 <mat-option [value]="metric.id">{{ metric.label }}</mat-option>
-
               }
-
             </mat-select>
-
           </mat-form-field>
-
         </form>
-
-
-
         @if (baseline && !loadingBaseline) {
-
           <div class="metric-snapshot">
-
             <div class="snapshot-block">
-
               <span class="snapshot-label">Current</span>
-
               <span class="snapshot-value">
-
                 {{ formatCurrentValue(baseline.chain_score, selectedMetricConfig) }}
-
               </span>
-
             </div>
-
             <div class="snapshot-block">
-
               <span class="snapshot-label">Direction</span>
-
               <span class="snapshot-direction" [class]="directionBadgeClass(selectedMetricConfig)">
-
                 {{ directionLabelWithArrow(selectedMetricConfig) }}
-
               </span>
-
             </div>
-
           </div>
-
         }
-
       </mat-card-content>
-
     </mat-card>
-
-
-
     <div class="layout">
-
       <mat-card class="panel baseline-panel">
-
         <mat-card-header>
-
           <mat-card-title>Data &amp; Reference</mat-card-title>
-
           <mat-card-subtitle>{{ selectedMetricConfig.label }} · equal-weight chain score</mat-card-subtitle>
-
         </mat-card-header>
-
         <mat-card-content>
-
           <form [formGroup]="referenceForm" class="reference-form">
-
             <mat-form-field appearance="outline">
-
               <mat-label>Reference year</mat-label>
-
               <mat-select formControlName="year">
-
                 @for (year of availableYears; track year) {
-
                   <mat-option [value]="year">{{ year }}</mat-option>
-
                 }
-
               </mat-select>
-
             </mat-form-field>
-
             <mat-form-field appearance="outline">
-
               <mat-label>Reference month</mat-label>
-
               <mat-select formControlName="month">
-
                 @for (month of availableMonths; track month) {
-
                   <mat-option [value]="month">{{ month }}</mat-option>
-
                 }
-
               </mat-select>
-
             </mat-form-field>
-
           </form>
-
-
-
           @if (metricsOverview) {
-
             <div class="metrics-overview">
-
               @for (metric of metricOptions; track metric.id) {
-
                 @if (metricOverviewEntry(metric.id); as entry) {
-
                   <button
-
                     type="button"
-
                     class="overview-chip"
-
                     [class.active]="metric.id === selectedMetricId"
-
                     (click)="onMetricChange(metric.id)"
-
                   >
-
                     <span class="overview-name">{{ metric.label }}</span>
-
                     <span class="overview-value">{{ formatCurrentValue(entry.value, metric) }}</span>
-
                   </button>
-
                 }
-
               }
-
             </div>
-
           }
-
-
-
           @if (loadingBaseline) {
-
             <div class="loading-inline"><mat-spinner diameter="28"></mat-spinner></div>
-
           } @else if (baseline) {
-
             <p class="meta">
-
               {{ baseline.summary.stores_with_score }} / {{ baseline.summary.stores_total }} stores with data
-
             </p>
-
-
-
             <div class="table-wrap">
-
               <table mat-table [dataSource]="baseline.stores" class="stores-table">
-
                 <ng-container matColumnDef="store_id">
-
                   <th mat-header-cell *matHeaderCellDef>Store</th>
-
                   <td mat-cell *matCellDef="let row">{{ row.store_id }}</td>
-
                 </ng-container>
-
                 <ng-container matColumnDef="weight">
-
                   <th mat-header-cell *matHeaderCellDef>Weight</th>
-
                   <td mat-cell *matCellDef="let row">{{ row.weight | number: '1.4-4' }}</td>
-
                 </ng-container>
-
                 <ng-container matColumnDef="score">
-
                   <th mat-header-cell *matHeaderCellDef>{{ storeScoreColumnLabel(selectedMetricConfig) }}</th>
-
                   <td mat-cell *matCellDef="let row">{{ formatMetricValue(row.score, selectedMetricConfig) }}</td>
-
                 </ng-container>
-
                 <tr mat-header-row *matHeaderRowDef="storeColumns"></tr>
-
                 <tr mat-row *matRowDef="let row; columns: storeColumns"></tr>
-
               </table>
-
             </div>
-
           }
-
         </mat-card-content>
-
       </mat-card>
-
-
-
       <div class="main-column">
-
         <mat-card class="panel">
-
           <mat-card-header>
-
             <mat-card-title>Planner parameters — {{ selectedMetricConfig.label }}</mat-card-title>
-
             <mat-card-subtitle>
-
               Target in {{ selectedMetricConfig.unit }} · default monthly cap
-
               {{ selectedMetricConfig.defaultMonthlyCap }} {{ selectedMetricConfig.unit }}
-
             </mat-card-subtitle>
-
           </mat-card-header>
-
           <mat-card-content>
-
             <form [formGroup]="plannerForm" class="planner-form">
-
               <mat-form-field appearance="outline">
-
                 <mat-label>Target ({{ selectedMetricConfig.unit }})</mat-label>
-
                 <input
-
                   matInput
-
                   type="number"
-
                   formControlName="target_score"
-
                   [step]="metricInputStep(selectedMetricConfig)"
-
                 />
-
                 @if (
-
                   plannerForm.controls.target_score.hasError('targetDirection') &&
-
                   plannerForm.controls.target_score.touched
-
                 ) {
-
                   <mat-error>{{ targetMustImproveMessage }}</mat-error>
-
                 }
-
               </mat-form-field>
-
               <mat-form-field appearance="outline">
-
                 <mat-label>Months</mat-label>
-
                 <input matInput type="number" formControlName="n_months" />
-
               </mat-form-field>
-
               <mat-form-field appearance="outline">
-
                 <mat-label>Max monthly improve ({{ selectedMetricConfig.unit }})</mat-label>
-
                 <input
-
                   matInput
-
                   type="number"
-
                   formControlName="max_monthly_improve"
-
                   [step]="metricInputStep(selectedMetricConfig)"
-
                 />
-
               </mat-form-field>
-
               <mat-form-field appearance="outline">
-
                 <mat-label>Priority power</mat-label>
-
                 <input matInput type="number" formControlName="priority_power" />
-
               </mat-form-field>
-
               <mat-form-field appearance="outline">
-
                 <mat-label>Trajectory</mat-label>
-
                 <mat-select formControlName="trajectory">
-
                   @for (opt of trajectoryOptions; track opt.value) {
-
                     <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
-
                   }
-
                 </mat-select>
-
               </mat-form-field>
-
               <mat-form-field appearance="outline">
-
                 <mat-label>Trajectory power</mat-label>
-
                 <input matInput type="number" formControlName="power" />
-
               </mat-form-field>
-
               <mat-form-field appearance="outline">
-
                 <mat-label>Growth factor</mat-label>
-
                 <input matInput type="number" step="0.1" formControlName="growth_factor" />
-
               </mat-form-field>
-
             </form>
-
-
-
             <div class="actions">
-
               <button
-
                 mat-flat-button
-
                 color="primary"
-
                 type="button"
-
                 [disabled]="runningPlanner || !baseline || plannerForm.invalid"
-
                 (click)="runPlanner()"
-
               >
-
                 @if (runningPlanner) {
-
                   Running...
-
                 } @else {
-
                   Run planner
-
                 }
-
               </button>
-
               <button
-
                 mat-stroked-button
-
                 type="button"
-
                 [disabled]="exporting || !baseline || plannerForm.invalid"
-
                 (click)="exportPlan()"
-
               >
-
                 @if (exporting) {
-
                   Exporting...
-
                 } @else {
-
                   Export Excel
-
                 }
-
               </button>
-
             </div>
-
           </mat-card-content>
-
         </mat-card>
-
-
-
         <app-planner-visualization
-
           [multiMetricResult]="multiMetricResult"
-
           [visualizationMode]="visualizationMode"
-
           [referenceMonth]="referenceForm.value.month"
-
           [referenceYear]="referenceForm.value.year"
-
-          (visualizationModeChange)="visualizationMode = $event"
-
+          [storeIds]="availableStoreIds"
+          [selectedStoreId]="selectedStoreId"
+          [selectedMetricPlan]="selectedMetricPlan"
+          [baseline]="baseline"
+          [maxMonthlyImprove]="maxMonthlyImprove"
+          (visualizationModeChange)="onVisualizationModeChange($event)"
+          (selectedStoreIdChange)="onSelectedStoreIdChange($event)"
         />
-
       </div>
-
     </div>
-
   }
-
 </div>
-

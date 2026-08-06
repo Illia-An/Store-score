@@ -1,0 +1,63 @@
+.chart-wrap {
+  width: 100%;
+  max-width: 560px;
+  margin: 0.75rem 0 1rem;
+}
+
+.chart-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.2rem;
+  font-size: 0.875rem;
+}
+
+.chart-title {
+  font-weight: 600;
+}
+
+.kpi {
+  font-weight: 600;
+  color: #1565c0;
+}
+
+.meta {
+  margin: 0 0 0.35rem;
+  font-size: 0.8rem;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.weight-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.track {
+  fill: #cfd8dc;
+}
+
+.store-share {
+  fill: #1976d2;
+}
+
+.bar-label {
+  font-size: 10px;
+  fill: #fff;
+}
+
+.bar-label.rest {
+  fill: rgba(0, 0, 0, 0.55);
+}
+
+.axis-caption {
+  font-size: 10px;
+  fill: rgba(0, 0, 0, 0.55);
+}
+
+.empty-hint {
+  margin: 0.75rem 0 1rem;
+  font-size: 0.875rem;
+  color: rgba(0, 0, 0, 0.6);
+}

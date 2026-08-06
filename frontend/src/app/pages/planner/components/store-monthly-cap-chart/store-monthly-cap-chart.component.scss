@@ -1,0 +1,122 @@
+.chart-wrap {
+  width: 100%;
+  max-width: 560px;
+  margin: 0.5rem 0 1rem;
+}
+
+.chart-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.35rem;
+  font-size: 0.875rem;
+}
+
+.chart-title {
+  font-weight: 600;
+}
+
+.cap-label {
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.hit-label {
+  color: #c62828;
+  font-weight: 500;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin-bottom: 0.35rem;
+  font-size: 0.75rem;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+
+  i {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+  }
+
+  &.change i {
+    background: #1565c0;
+  }
+
+  &.hit i {
+    background: #c62828;
+  }
+
+  &.cap i {
+    width: 14px;
+    height: 0;
+    border-top: 2px dashed #ef6c00;
+    border-radius: 0;
+    background: transparent;
+  }
+}
+
+.cap-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.grid-line {
+  stroke: rgba(0, 0, 0, 0.06);
+  stroke-width: 1;
+}
+
+.zero-line {
+  stroke: rgba(0, 0, 0, 0.25);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.cap-line {
+  stroke: #ef6c00;
+  stroke-width: 1.75;
+  stroke-dasharray: 5 4;
+}
+
+.cap-line-label {
+  font-size: 9px;
+  fill: #ef6c00;
+}
+
+.change-bar {
+  fill: #1565c0;
+
+  &.hit-cap {
+    fill: #c62828;
+  }
+}
+
+.bar-value {
+  font-size: 9px;
+  fill: #1565c0;
+
+  &.hit-cap {
+    fill: #c62828;
+  }
+}
+
+.y-tick,
+.x-tick {
+  font-size: 10px;
+  fill: rgba(0, 0, 0, 0.65);
+}
+
+.empty-hint {
+  margin: 0.5rem 0 1rem;
+  font-size: 0.875rem;
+  color: rgba(0, 0, 0, 0.6);
+}

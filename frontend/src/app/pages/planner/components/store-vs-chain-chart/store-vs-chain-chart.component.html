@@ -1,0 +1,79 @@
+@if (hasData && metric; as m) {
+  <div class="chart-wrap">
+    <div class="chart-header">
+      <span class="chart-title">{{ chartTitle }}</span>
+      <span class="chart-direction">{{ m.label }}</span>
+    </div>
+
+    <div class="legend" aria-hidden="true">
+      <span class="legend-item store"><i></i>Store</span>
+      <span class="legend-item chain"><i></i>Chain</span>
+      <span class="legend-item target"><i></i>Target</span>
+    </div>
+
+    <svg
+      class="comparison-chart"
+      [attr.viewBox]="svgViewBox"
+      role="img"
+      [attr.aria-label]="chartTitle"
+    >
+      @for (tick of yTicks; track tick.label) {
+        <line
+          class="grid-line"
+          [attr.x1]="layout.padding.left"
+          [attr.y1]="tick.y"
+          [attr.x2]="layout.width - layout.padding.right"
+          [attr.y2]="tick.y"
+        />
+        <text class="y-tick" [attr.x]="layout.padding.left - 6" [attr.y]="tick.y + 4" text-anchor="end">
+          {{ tick.label }}
+        </text>
+      }
+
+      @if (targetY != null) {
+        <line
+          class="target-line"
+          [attr.x1]="layout.padding.left"
+          [attr.y1]="targetY"
+          [attr.x2]="layout.width - layout.padding.right"
+          [attr.y2]="targetY"
+        />
+        <text
+          class="target-label"
+          [attr.x]="layout.width - layout.padding.right"
+          [attr.y]="targetY - 4"
+          text-anchor="end"
+        >
+          Target {{ formatMetricValue(planResult!.target, m) }}
+        </text>
+      }
+
+      <path class="chain-line" [attr.d]="chainLinePath" />
+      <path class="store-line" [attr.d]="storeLinePath" />
+
+      @for (plotted of plottedChain; track plotted.point.index) {
+        @if (plotted.y != null) {
+          <circle class="chain-point" [attr.cx]="plotted.x" [attr.cy]="plotted.y" r="3.5" />
+        }
+      }
+
+      @for (plotted of plottedStore; track plotted.point.index) {
+        @if (plotted.y != null) {
+          <circle class="store-point" [attr.cx]="plotted.x" [attr.cy]="plotted.y" r="4" />
+        }
+      }
+
+      @for (tick of xTicks; track tick.label) {
+        <text class="x-tick" [attr.x]="tick.x" [attr.y]="layout.height - 12" text-anchor="middle">
+          {{ tick.label }}
+        </text>
+      }
+
+      <text class="x-axis-label" [attr.x]="layout.width / 2" [attr.y]="layout.height - 2" text-anchor="middle">
+        Month
+      </text>
+    </svg>
+  </div>
+} @else {
+  <p class="empty-hint">No store vs chain chart data.</p>
+}

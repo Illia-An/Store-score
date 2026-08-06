@@ -7,13 +7,13 @@
       (change)="onModeChange($event.value)"
       aria-label="Visualization view"
     >
-      <mat-button-toggle value="metric">Metric View</mat-button-toggle>
-      <mat-button-toggle value="store">Store View</mat-button-toggle>
+      <mat-button-toggle value="chain">Chain</mat-button-toggle>
+      <mat-button-toggle value="store">Store</mat-button-toggle>
     </mat-button-toggle-group>
   </div>
 }
 
-@if (visualizationMode === 'metric') {
+@if (visualizationMode === 'chain') {
   @if (hasPlannedMetrics) {
     <mat-card class="panel">
       <mat-card-header>
@@ -44,17 +44,47 @@
     }
   }
 } @else {
-  @if (hasPlannedMetrics) {
-    <mat-card class="panel">
-      <mat-card-header>
-        <mat-card-title>Store comparison</mat-card-title>
-        <mat-card-subtitle>Per-store trajectories across metrics</mat-card-subtitle>
-      </mat-card-header>
-      <mat-card-content>
-        <app-store-metric-table [planResult]="multiMetricResult!" />
-      </mat-card-content>
-    </mat-card>
-  } @else {
-    <p class="empty-hint">Run the planner to see store comparison.</p>
-  }
+  <mat-card class="panel">
+    <mat-card-header>
+      <mat-card-title>Store detail</mat-card-title>
+      <mat-card-subtitle>
+        One restaurant relative to the chain target
+      </mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      @if (!hasPlannedMetrics) {
+        <p class="empty-hint">Run the planner first to inspect a store.</p>
+      } @else if (!storeIds.length) {
+        <p class="empty-hint">No stores available for this plan.</p>
+      } @else {
+        <mat-form-field appearance="outline" class="store-select">
+          <mat-label>Store ID</mat-label>
+          <mat-select
+            [ngModel]="selectedStoreId"
+            (ngModelChange)="onStoreIdChange($event)"
+            aria-label="Select store"
+          >
+            @for (storeId of storeIds; track storeId) {
+              <mat-option [value]="storeId">{{ storeId }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        @if (selectedStoreId == null) {
+          <p class="empty-hint">Select a store to see its plan detail.</p>
+        } @else if (!selectedMetricPlan) {
+          <p class="empty-hint">
+            No plan for the selected metric yet. Run the planner for this metric.
+          </p>
+        } @else {
+          <app-store-detail
+            [planResult]="selectedMetricPlan"
+            [storeId]="selectedStoreId"
+            [baseline]="baseline"
+            [maxMonthlyImprove]="maxMonthlyImprove"
+          />
+        }
+      }
+    </mat-card-content>
+  </mat-card>
 }

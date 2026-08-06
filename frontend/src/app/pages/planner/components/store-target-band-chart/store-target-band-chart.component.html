@@ -1,0 +1,73 @@
+@if (hasData && metric; as m) {
+  <div class="chart-wrap" [class]="trend ?? ''">
+    <div class="chart-header">
+      <span class="chart-title">{{ chartTitle }}</span>
+      @if (trendLabel) {
+        <span class="trend-label">{{ trendLabel }}</span>
+      }
+    </div>
+
+    <div class="legend" aria-hidden="true">
+      <span class="legend-item store"><i></i>Store</span>
+      <span class="legend-item target"><i></i>Target</span>
+      <span class="legend-item band"><i></i>Gap band</span>
+    </div>
+
+    <svg
+      class="band-chart"
+      [attr.viewBox]="svgViewBox"
+      role="img"
+      [attr.aria-label]="chartTitle"
+    >
+      @for (tick of yTicks; track tick.label) {
+        <line
+          class="grid-line"
+          [attr.x1]="layout.padding.left"
+          [attr.y1]="tick.y"
+          [attr.x2]="layout.width - layout.padding.right"
+          [attr.y2]="tick.y"
+        />
+        <text class="y-tick" [attr.x]="layout.padding.left - 6" [attr.y]="tick.y + 4" text-anchor="end">
+          {{ tick.label }}
+        </text>
+      }
+
+      <path class="gap-band" [attr.d]="bandPath" />
+
+      @if (targetY != null) {
+        <line
+          class="target-line"
+          [attr.x1]="layout.padding.left"
+          [attr.y1]="targetY"
+          [attr.x2]="layout.width - layout.padding.right"
+          [attr.y2]="targetY"
+        />
+        <text
+          class="target-label"
+          [attr.x]="layout.width - layout.padding.right"
+          [attr.y]="targetY - 4"
+          text-anchor="end"
+        >
+          Target {{ formatMetricValue(points[0].target, m) }}
+        </text>
+      }
+
+      <path class="store-line" [attr.d]="storeLinePath" />
+
+      @for (p of plotted; track p.point.index) {
+        <circle class="store-point" [attr.cx]="p.x" [attr.cy]="p.yStore" r="4" />
+        <text class="point-value" [attr.x]="p.x" [attr.y]="p.yStore - 8" text-anchor="middle">
+          {{ formatMetricValue(p.point.storeScore, m) }}
+        </text>
+      }
+
+      @for (tick of xTicks; track tick.label) {
+        <text class="x-tick" [attr.x]="tick.x" [attr.y]="layout.height - 10" text-anchor="middle">
+          {{ tick.label }}
+        </text>
+      }
+    </svg>
+  </div>
+} @else {
+  <p class="empty-hint">No target band data for this store.</p>
+}

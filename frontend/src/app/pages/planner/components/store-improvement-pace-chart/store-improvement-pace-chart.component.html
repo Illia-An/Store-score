@@ -1,0 +1,55 @@
+@if (hasData && metric; as m) {
+  <div class="chart-wrap">
+    <div class="chart-header">
+      <span class="chart-title">{{ chartTitle }}</span>
+      @if (totalChange != null) {
+        <span class="total-label">Total planned Δ {{ formatChangeValue(totalChange, m) }}</span>
+      }
+    </div>
+
+    <svg
+      class="pace-chart"
+      [attr.viewBox]="svgViewBox"
+      role="img"
+      [attr.aria-label]="chartTitle"
+    >
+      @for (tick of yTicks; track tick.label) {
+        <line
+          class="grid-line"
+          [attr.x1]="layout.padding.left"
+          [attr.y1]="tick.y"
+          [attr.x2]="layout.width - layout.padding.right"
+          [attr.y2]="tick.y"
+        />
+        <text class="y-tick" [attr.x]="layout.padding.left - 6" [attr.y]="tick.y + 4" text-anchor="end">
+          {{ tick.label }}
+        </text>
+      }
+
+      <line
+        class="zero-line"
+        [attr.x1]="layout.padding.left"
+        [attr.y1]="zeroY"
+        [attr.x2]="layout.width - layout.padding.right"
+        [attr.y2]="zeroY"
+      />
+
+      <path class="step-line" [attr.d]="stepPath" />
+
+      @for (marker of markers; track marker.label) {
+        <circle class="pace-point" [attr.cx]="marker.x" [attr.cy]="marker.y" r="4.5" />
+        <text class="point-value" [attr.x]="marker.x" [attr.y]="marker.y - 8" text-anchor="middle">
+          {{ formatChangeValue(marker.value, m) }}
+        </text>
+      }
+
+      @for (tick of xTicks; track tick.label) {
+        <text class="x-tick" [attr.x]="tick.x" [attr.y]="layout.height - 10" text-anchor="middle">
+          {{ tick.label }}
+        </text>
+      }
+    </svg>
+  </div>
+} @else {
+  <p class="empty-hint">No improvement pace data for this store.</p>
+}

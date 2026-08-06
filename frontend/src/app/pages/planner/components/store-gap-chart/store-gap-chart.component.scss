@@ -1,0 +1,95 @@
+.chart-wrap {
+  width: 100%;
+  max-width: 560px;
+  margin: 0.75rem 0 1rem;
+}
+
+.chart-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.chart-title {
+  font-weight: 600;
+}
+
+.gap-label {
+  color: rgba(0, 0, 0, 0.7);
+}
+
+.gap-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.track {
+  fill: #eceff1;
+}
+
+.gap-fill {
+  fill: #90a4ae;
+}
+
+.worse .gap-fill {
+  fill: #ef9a9a;
+}
+
+.better .gap-fill {
+  fill: #a5d6a7;
+}
+
+.at_target .gap-fill {
+  fill: #90caf9;
+}
+
+.target-marker {
+  stroke: #f57c00;
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.current-marker {
+  fill: #1976d2;
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+.worse .current-marker {
+  fill: #c62828;
+}
+
+.better .current-marker {
+  fill: #2e7d32;
+}
+
+.at_target .current-marker {
+  fill: #1565c0;
+}
+
+.marker-label {
+  font-size: 10px;
+  fill: rgba(0, 0, 0, 0.65);
+}
+
+.marker-label.current {
+  fill: #1565c0;
+}
+
+.worse .marker-label.current {
+  fill: #c62828;
+}
+
+.better .marker-label.current {
+  fill: #2e7d32;
+}
+
+.empty-hint {
+  margin: 0.75rem 0;
+  font-size: 0.875rem;
+  color: rgba(0, 0, 0, 0.6);
+}

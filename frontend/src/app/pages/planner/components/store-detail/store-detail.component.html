@@ -1,0 +1,102 @@
+@if (detail && metric; as m) {
+  <div class="store-header">
+    <h3 class="store-title">Store {{ detail.storeId }}</h3>
+    <span class="direction-badge" [class]="directionBadgeClass(m)">
+      {{ directionLabel(m) }}
+    </span>
+    <span class="unit-badge">{{ m.label }} · {{ m.unit }}</span>
+  </div>
+
+  <div class="detail-grid">
+    <div class="detail-item">
+      <span>Current</span>
+      <strong>{{ formatMetricValue(detail.current, m) }}</strong>
+    </div>
+    <div class="detail-item">
+      <span>Chain target</span>
+      <strong>{{ formatMetricValue(detail.target, m) }}</strong>
+    </div>
+    <div class="detail-item">
+      <span>Gap to target</span>
+      <strong>{{ detail.gapLabel }}</strong>
+    </div>
+    <div class="detail-item">
+      <span>Weight</span>
+      <strong>{{ formatWeight(detail.weight) }}</strong>
+    </div>
+    <div class="detail-item">
+      <span>Plan start</span>
+      <strong>{{ formatMetricValue(detail.planStart, m) }}</strong>
+    </div>
+    <div class="detail-item">
+      <span>Plan end</span>
+      <strong>{{ formatMetricValue(detail.planEnd, m) }}</strong>
+    </div>
+    <div class="detail-item status-item">
+      <span>Status</span>
+      <strong class="status-text">{{ trajectoryStatus }}</strong>
+    </div>
+  </div>
+
+  <app-store-gap-chart
+    [planResult]="planResult"
+    [storeId]="storeId"
+    [baseline]="baseline"
+  />
+
+  <app-store-improvement-pace-chart [planResult]="planResult" [storeId]="storeId" />
+
+  <app-store-monthly-cap-chart
+    [planResult]="planResult"
+    [storeId]="storeId"
+    [maxMonthlyImprove]="maxMonthlyImprove"
+  />
+
+  <app-store-target-band-chart [planResult]="planResult" [storeId]="storeId" />
+
+  <app-store-contribution-weight-chart [baseline]="baseline" [storeId]="storeId" />
+
+  @if (monthRows.length) {
+    <h4 class="table-title">Monthly trajectory</h4>
+    <div class="table-wrap">
+      <table mat-table [dataSource]="monthRows" class="month-table">
+        <ng-container matColumnDef="period">
+          <th mat-header-cell *matHeaderCellDef>Month</th>
+          <td mat-cell *matCellDef="let row">{{ row.period }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="score">
+          <th mat-header-cell *matHeaderCellDef>Score ({{ m.unit }})</th>
+          <td mat-cell *matCellDef="let row">{{ formatMetricValue(row.score, m) }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="change">
+          <th mat-header-cell *matHeaderCellDef>Monthly change</th>
+          <td mat-cell *matCellDef="let row">
+            @if (row.change == null) {
+              —
+            } @else {
+              {{ formatChangeValue(row.change, m) }}
+            }
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="monthColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: monthColumns"></tr>
+      </table>
+    </div>
+  }
+
+  <app-store-vs-chain-chart [planResult]="planResult" [storeId]="storeId" />
+
+  <app-store-combo-chart [planResult]="planResult" [storeId]="storeId" />
+
+  <h4 class="table-title heatmap-title">Projection heatmap</h4>
+  <app-projection-heatmap
+    [planResult]="planResult"
+    [metricConfig]="m"
+    [selectedStoreIds]="heatmapStoreIds"
+  />
+} @else {
+  <p class="empty-hint">No detail available for this store.</p>
+}

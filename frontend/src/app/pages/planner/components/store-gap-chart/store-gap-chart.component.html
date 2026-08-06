@@ -1,0 +1,59 @@
+@if (model; as gap) {
+  @if (metric; as metricCfg) {
+    <div class="chart-wrap" [class]="relationClass">
+      <div class="chart-header">
+        <span class="chart-title">{{ chartTitle }}</span>
+        <span class="gap-label">{{ gap.gapLabel }}</span>
+      </div>
+
+      <svg
+        class="gap-chart"
+        [attr.viewBox]="svgViewBox"
+        role="img"
+        [attr.aria-label]="chartTitle + ': ' + gap.gapLabel"
+      >
+        <rect
+          class="track"
+          [attr.x]="trackX"
+          [attr.y]="trackY"
+          [attr.width]="trackWidth"
+          height="12"
+          rx="6"
+        />
+
+        @if (gapBar; as bar) {
+          <rect
+            class="gap-fill"
+            [attr.x]="bar.x"
+            [attr.y]="trackY"
+            [attr.width]="bar.width"
+            height="12"
+            rx="4"
+          />
+        }
+
+        @if (targetX != null) {
+          <line
+            class="target-marker"
+            [attr.x1]="targetX"
+            [attr.y1]="trackY - 6"
+            [attr.x2]="targetX"
+            [attr.y2]="trackY + 18"
+          />
+          <text class="marker-label" [attr.x]="targetX" [attr.y]="layout.height - 8" text-anchor="middle">
+            Target {{ formatMetricValue(gap.target, metricCfg) }}
+          </text>
+        }
+
+        @if (currentX != null) {
+          <circle class="current-marker" [attr.cx]="currentX" [attr.cy]="trackY + 6" r="7" />
+          <text class="marker-label current" [attr.x]="currentX" [attr.y]="18" text-anchor="middle">
+            Current {{ formatMetricValue(gap.current, metricCfg) }}
+          </text>
+        }
+      </svg>
+    </div>
+  }
+} @else {
+  <p class="empty-hint">No gap data for this store.</p>
+}

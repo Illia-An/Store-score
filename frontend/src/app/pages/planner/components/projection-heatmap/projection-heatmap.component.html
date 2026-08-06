@@ -23,6 +23,14 @@
         </tr>
       </thead>
       <tbody>
+        <tr class="chain-row">
+          <th>Chain</th>
+          @for (period of periods; track period.year + '-' + period.month) {
+            <td [style.background-color]="cellColor(chainScoreForPeriod(period))">
+              {{ formatMetricValue(chainScoreForPeriod(period), metric) }}
+            </td>
+          }
+        </tr>
         @for (projection of projections; track projection.store_id) {
           <tr>
             <th>{{ projection.store_id }}</th>
@@ -33,14 +41,6 @@
             }
           </tr>
         }
-        <tr class="chain-row">
-          <th>Chain</th>
-          @for (period of periods; track period.year + '-' + period.month) {
-            <td [style.background-color]="cellColor(chainScoreForPeriod(period))">
-              {{ formatMetricValue(chainScoreForPeriod(period), metric) }}
-            </td>
-          }
-        </tr>
       </tbody>
     </table>
   </div>

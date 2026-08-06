@@ -3,6 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { By } from '@angular/platform-browser';
+import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 
 import { directionLabel, getMetricConfig } from '../../core/models/metric.config';
@@ -17,6 +18,7 @@ import {
 } from '../../core/models/planning.models';
 import { PlanningApiService } from '../../core/services/planning-api.service';
 import { PlannerComponent } from './planner.component';
+import { routes } from '../../app.routes';
 
 describe('PlannerComponent', () => {
   let fixture: ComponentFixture<PlannerComponent>;
@@ -136,6 +138,7 @@ describe('PlannerComponent', () => {
     await TestBed.configureTestingModule({
       imports: [PlannerComponent, NoopAnimationsModule],
       providers: [
+        provideRouter(routes),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: PlanningApiService, useValue: api },
@@ -257,11 +260,15 @@ describe('PlannerComponent', () => {
       expect(plan!.final_chain).toBe(74);
       expect(plan!.feasible).toBeFalse();
       expect(filterStoreProjections(plan, [1]).length).toBeGreaterThan(0);
+      expect(component.selectedStoreId).toBe(1);
+      expect(component.visualizationMode).toBe('chain');
 
       const text = fixture.nativeElement.textContent as string;
       expect(text).toContain('Results — 5% Score');
       expect(text).toContain('Metrics overview');
       expect(text).toContain('Final');
+      expect(text).toContain('Chain');
+      expect(text).toContain('Store');
     }));
 
     it('merges multi-metric cache while keeping five_percent accessible', () => {
@@ -303,5 +310,108 @@ describe('PlannerComponent', () => {
       expect(text).toContain('Results — 5% Score');
       expect(text).toContain('Results — Time To Serve');
     });
+  });
+
+  describe('Chain / Store tabs (PR-A + PR-B)', () => {
+    it('defaults to chain mode and selects first store after baseline', fakeAsync(() => {
+      fixture.detectChanges();
+      tick();
+
+      expect(component.visualizationMode).toBe('chain');
+      expect(component.availableStoreIds).toEqual([1, 2]);
+      expect(component.selectedStoreId).toBe(1);
+    }));
+
+    it('shows store detail card after switching to Store tab', fakeAsync(() => {
+      fixture.detectChanges();
+      tick();
+      component.baseline = fivePercentBaseline;
+      component.runPlanner();
+      component.visualizationMode = 'store';
+      fixture.detectChanges();
+
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('Store detail');
+      expect(text).toContain('Store 1');
+      expect(text).toContain('Chain target');
+      expect(text).toContain('Monthly trajectory');
+      expect(text).not.toContain('detailed card coming next');
+    }));
+
+    it('updates selectedStoreId from Store tab dropdown', () => {
+      component.selectedStoreId = 1;
+      component.onSelectedStoreIdChange(2);
+      expect(component.selectedStoreId).toBe(2);
+    });
+
+    it('resets plan and mode on resetApp, then reselects store from baseline', fakeAsync(() => {
+      fixture.detectChanges();
+      tick();
+      component.runPlanner();
+      component.visualizationMode = 'store';
+      component.selectedStoreId = 2;
+
+      component.resetApp();
+      expect(component.visualizationMode).toBe('chain');
+      expect(component.multiMetricResult).toBeNull();
+
+      tick();
+      expect(component.selectedStoreId).toBe(1);
+    }));
+  });
+
+  describe('Deep-link view/storeId (PR-E E3)', () => {
+    it('applies ?view=store&storeId=2 after baseline loads', fakeAsync(() => {
+      const router = TestBed.inject(Router);
+      fixture.detectChanges();
+      tick();
+
+      void router.navigate([''], { queryParams: { view: 'store', storeId: '2' } });
+      tick();
+      fixture.detectChanges();
+
+      expect(component.visualizationMode).toBe('store');
+      expect(component.selectedStoreId).toBe(2);
+    }));
+
+    it('writes query params when switching to Store tab', fakeAsync(() => {
+      const router = TestBed.inject(Router);
+      fixture.detectChanges();
+      tick();
+
+      component.onVisualizationModeChange('store');
+      tick();
+
+      expect(router.url).toContain('view=store');
+      expect(router.url).toContain('storeId=1');
+    }));
+
+    it('updates storeId in URL from dropdown', fakeAsync(() => {
+      const router = TestBed.inject(Router);
+      fixture.detectChanges();
+      tick();
+
+      component.onVisualizationModeChange('store');
+      component.onSelectedStoreIdChange(2);
+      tick();
+
+      expect(router.url).toContain('view=store');
+      expect(router.url).toContain('storeId=2');
+    }));
+
+    it('clears view/storeId query params in chain mode', fakeAsync(() => {
+      const router = TestBed.inject(Router);
+      fixture.detectChanges();
+      tick();
+
+      component.onVisualizationModeChange('store');
+      component.onSelectedStoreIdChange(2);
+      tick();
+      component.onVisualizationModeChange('chain');
+      tick();
+
+      expect(router.url).not.toContain('view=store');
+      expect(router.url).not.toContain('storeId=');
+    }));
   });
 });

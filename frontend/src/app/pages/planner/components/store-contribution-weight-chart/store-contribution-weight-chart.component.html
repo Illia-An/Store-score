@@ -1,0 +1,61 @@
+@if (model; as w) {
+  <div class="chart-wrap">
+    <div class="chart-header">
+      <span class="chart-title">{{ chartTitle }}</span>
+      <span class="kpi">{{ formatPercent(w.weightPercent) }} of chain</span>
+    </div>
+
+    <p class="meta">
+      Rank {{ w.rankByWeight }} of {{ w.storesTotal }} by weight · rest of chain
+      {{ formatPercent(w.restPercent) }}
+    </p>
+
+    <svg
+      class="weight-chart"
+      [attr.viewBox]="svgViewBox"
+      role="img"
+      [attr.aria-label]="chartTitle + ': ' + formatPercent(w.weightPercent)"
+    >
+      <rect
+        class="track"
+        [attr.x]="trackX"
+        [attr.y]="trackY"
+        [attr.width]="trackWidth"
+        height="18"
+        rx="4"
+      />
+      <rect
+        class="store-share"
+        [attr.x]="trackX"
+        [attr.y]="trackY"
+        [attr.width]="storeBarWidth"
+        height="18"
+        rx="4"
+      />
+      <text class="bar-label store" [attr.x]="trackX + 6" [attr.y]="trackY + 13" text-anchor="start">
+        This store
+      </text>
+      <text
+        class="bar-label rest"
+        [attr.x]="trackX + trackWidth - 6"
+        [attr.y]="trackY + 13"
+        text-anchor="end"
+      >
+        Rest of chain
+      </text>
+      <text class="axis-caption" [attr.x]="trackX" [attr.y]="layout.height - 6" text-anchor="start">
+        0%
+      </text>
+      <text
+        class="axis-caption"
+        [attr.x]="trackX + trackWidth"
+        [attr.y]="layout.height - 6"
+        text-anchor="end"
+      >
+        100%
+      </text>
+    </svg>
+  </div>
+} @else {
+  <p class="empty-hint">No contribution weight for this store.</p>
+}

@@ -17,7 +17,6 @@ import {
   StoreBaseline,
   StoreDetail,
 } from '../../../../core/models/planning.models';
-import { ProjectionHeatmapComponent } from '../projection-heatmap/projection-heatmap.component';
 import { StoreComboChartComponent } from '../store-combo-chart/store-combo-chart.component';
 import { StoreContributionWeightChartComponent } from '../store-contribution-weight-chart/store-contribution-weight-chart.component';
 import { StoreGapChartComponent } from '../store-gap-chart/store-gap-chart.component';
@@ -44,7 +43,6 @@ export interface StoreMonthRow {
     StoreContributionWeightChartComponent,
     StoreVsChainChartComponent,
     StoreComboChartComponent,
-    ProjectionHeatmapComponent,
   ],
   templateUrl: './store-detail.component.html',
   styleUrl: './store-detail.component.scss',
@@ -64,11 +62,6 @@ export class StoreDetailComponent {
   readonly periodLabel = periodLabel;
 
   readonly monthColumns = ['period', 'score', 'change'];
-
-  /** Single-store filter for the embedded projection heatmap (no multi-select chips). */
-  get heatmapStoreIds(): number[] {
-    return this.storeId == null ? [] : [this.storeId];
-  }
 
   get baselineStore(): StoreBaseline | null {
     if (this.storeId == null || !this.baseline?.stores?.length) {

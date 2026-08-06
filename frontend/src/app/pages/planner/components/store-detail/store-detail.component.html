@@ -90,13 +90,6 @@
   <app-store-vs-chain-chart [planResult]="planResult" [storeId]="storeId" />
 
   <app-store-combo-chart [planResult]="planResult" [storeId]="storeId" />
-
-  <h4 class="table-title heatmap-title">Projection heatmap</h4>
-  <app-projection-heatmap
-    [planResult]="planResult"
-    [metricConfig]="m"
-    [selectedStoreIds]="heatmapStoreIds"
-  />
 } @else {
   <p class="empty-hint">No detail available for this store.</p>
 }

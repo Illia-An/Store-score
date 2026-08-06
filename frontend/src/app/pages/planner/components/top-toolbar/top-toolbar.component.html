@@ -1,0 +1,17 @@
+<div class="toolbar">
+  <button mat-stroked-button type="button" [matMenuTriggerFor]="chainMenu" class="chain-view-btn">
+    {{ chainViewLabel }}
+  </button>
+  <mat-menu #chainMenu="matMenu">
+    @for (option of chainViewOptions; track option.value) {
+      <button mat-menu-item type="button" (click)="selectChainView(option.value)">
+        {{ option.label }}
+      </button>
+    }
+  </mat-menu>
+
+  <a mat-stroked-button routerLink="/store" routerLinkActive="active-link">Store</a>
+
+  <button mat-button type="button" class="reset-btn" (click)="resetView()">Reset view</button>
+  <button mat-button type="button" class="reset-app-btn" (click)="resetApp()">Reset</button>
+</div>

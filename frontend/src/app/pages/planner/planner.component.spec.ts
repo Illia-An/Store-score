@@ -17,12 +17,14 @@ import {
   ReferencePeriods,
 } from '../../core/models/planning.models';
 import { PlanningApiService } from '../../core/services/planning-api.service';
+import { PlannerSessionService } from '../../core/services/planner-session.service';
 import { PlannerComponent } from './planner.component';
 import { routes } from '../../app.routes';
 
 describe('PlannerComponent', () => {
   let fixture: ComponentFixture<PlannerComponent>;
   let component: PlannerComponent;
+  let session: PlannerSessionService;
   let api: jasmine.SpyObj<PlanningApiService>;
 
   const referencePeriods: ReferencePeriods = {
@@ -142,16 +144,14 @@ describe('PlannerComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: PlanningApiService, useValue: api },
+        PlannerSessionService,
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(PlannerComponent);
     component = fixture.componentInstance;
+    session = TestBed.inject(PlannerSessionService);
   });
-
-  function refreshTargetValidators(): void {
-    (component as unknown as { refreshTargetValidators: () => void }).refreshTargetValidators();
-  }
 
   describe('baseline initialization', () => {
     it('loads baseline after periods load without manual period change', fakeAsync(() => {
@@ -161,19 +161,19 @@ describe('PlannerComponent', () => {
       fixture.detectChanges();
       tick();
 
-      expect(component.referenceForm.value).toEqual({ year: 2024, month: 2 });
+      expect(session.referenceForm.value).toEqual({ year: 2024, month: 2 });
       expect(api.getBaseline).toHaveBeenCalledWith(2024, 2, 'five_percent');
       expect(api.getAllMetricsBaseline).toHaveBeenCalledWith(2024, 2);
-      expect(component.baseline).toEqual(fivePercentBaseline);
-      expect(component.metricsOverview?.metrics['five_percent']?.value).toBe(70);
+      expect(session.baseline).toEqual(fivePercentBaseline);
+      expect(session.metricsOverview?.metrics['five_percent']?.value).toBe(70);
     }));
   });
 
   describe('Test 1 — metric selector', () => {
-    it('renders the metric selector', () => {
+    it('renders the KPI selector', () => {
       fixture.detectChanges();
       const label = fixture.nativeElement.textContent as string;
-      expect(label).toContain('Select metric');
+      expect(label).toContain('Choose KPI');
       expect(fixture.debugElement.query(By.css('mat-select[formcontrolname="metricId"]'))).not.toBeNull();
     });
   });
@@ -182,15 +182,15 @@ describe('PlannerComponent', () => {
     beforeEach(() => {
       api.getBaseline.and.returnValue(of(ttsBaseline));
       fixture.detectChanges();
-      component.onMetricChange('tts');
+      session.onMetricChange('tts');
       fixture.detectChanges();
     });
 
     it('updates label, unit, and direction', () => {
       const tts = getMetricConfig('tts');
-      expect(component.selectedMetricId).toBe('tts');
-      expect(component.selectedMetricConfig.label).toBe('Time To Serve');
-      expect(component.selectedMetricConfig.unit).toBe('min');
+      expect(session.selectedMetricId).toBe('tts');
+      expect(session.selectedMetricConfig.label).toBe('Time To Serve');
+      expect(session.selectedMetricConfig.unit).toBe('min');
       expect(directionLabel(tts)).toBe('Lower is better');
     });
 
@@ -205,23 +205,23 @@ describe('PlannerComponent', () => {
     beforeEach(() => {
       api.getBaseline.and.returnValue(of(ttsBaseline));
       fixture.detectChanges();
-      component.onMetricChange('tts');
-      component.baseline = ttsBaseline;
-      refreshTargetValidators();
+      session.onMetricChange('tts');
+      session.baseline = ttsBaseline;
+      session.refreshTargetValidators();
       fixture.detectChanges();
     });
 
     it('accepts target 4.5 when current is 6.2', () => {
-      component.plannerForm.controls.target_score.setValue(4.5);
-      component.plannerForm.controls.target_score.markAsTouched();
-      expect(component.plannerForm.controls.target_score.valid).toBeTrue();
+      session.plannerForm.controls.target_score.setValue(4.5);
+      session.plannerForm.controls.target_score.markAsTouched();
+      expect(session.plannerForm.controls.target_score.valid).toBeTrue();
     });
 
     it('rejects target 8 when current is 6.2', () => {
-      component.plannerForm.controls.target_score.setValue(8);
-      component.plannerForm.controls.target_score.markAsTouched();
-      expect(component.plannerForm.controls.target_score.hasError('targetDirection')).toBeTrue();
-      expect(component.plannerForm.invalid).toBeTrue();
+      session.plannerForm.controls.target_score.setValue(8);
+      session.plannerForm.controls.target_score.markAsTouched();
+      expect(session.plannerForm.controls.target_score.hasError('targetDirection')).toBeTrue();
+      expect(session.plannerForm.invalid).toBeTrue();
     });
   });
 
@@ -231,28 +231,28 @@ describe('PlannerComponent', () => {
     });
 
     it('defaults to five_percent', () => {
-      expect(component.selectedMetricId).toBe('five_percent');
-      expect(component.selectedMetricConfig.label).toBe('5% Score');
-      expect(component.selectedMetricConfig.unit).toBe('%');
+      expect(session.selectedMetricId).toBe('five_percent');
+      expect(session.selectedMetricConfig.label).toBe('5% Score');
+      expect(session.selectedMetricConfig.unit).toBe('%');
     });
 
     it('runs the five_percent planner workflow', fakeAsync(() => {
       fixture.detectChanges();
       tick();
-      component.baseline = fivePercentBaseline;
-      component.selectedStoreIds = [1];
+      session.baseline = fivePercentBaseline;
+      session.selectedStoreIds = [1];
       fixture.detectChanges();
 
-      component.plannerForm.patchValue({
+      session.plannerForm.patchValue({
         target_score: 75,
         n_months: 6,
         max_monthly_improve: 4,
       });
-      component.runPlanner();
+      session.runPlanner();
       fixture.detectChanges();
 
       expect(api.runMultiMetricPlan).toHaveBeenCalled();
-      const plan = component.selectedMetricPlan;
+      const plan = session.selectedMetricPlan;
       expect(plan).not.toBeNull();
       expect(plan!.metric_id).toBe('five_percent');
       expect(plan!.target).toBe(75);
@@ -260,27 +260,27 @@ describe('PlannerComponent', () => {
       expect(plan!.final_chain).toBe(74);
       expect(plan!.feasible).toBeFalse();
       expect(filterStoreProjections(plan, [1]).length).toBeGreaterThan(0);
-      expect(component.selectedStoreId).toBe(1);
-      expect(component.visualizationMode).toBe('chain');
+      expect(session.selectedStoreId).toBe(1);
+      expect(session.chainView).toBe('chain-overall-view');
 
       const text = fixture.nativeElement.textContent as string;
       expect(text).toContain('Results — 5% Score');
       expect(text).toContain('Metrics overview');
       expect(text).toContain('Final');
-      expect(text).toContain('Chain');
-      expect(text).toContain('Store');
+      expect(text).toContain('Chain view');
+      expect(fixture.debugElement.query(By.css('app-projection-heatmap'))).not.toBeNull();
     }));
 
     it('merges multi-metric cache while keeping five_percent accessible', () => {
-      component.runPlanner();
+      session.runPlanner();
       const cached: MultiMetricPlanResult = {
         reference_year: 2024,
         reference_month: 1,
         n_months: 6,
         metrics: { five_percent: fivePercentPlanResult },
       };
-      expect(component.multiMetricResult).toEqual(cached);
-      expect(component.selectedMetricPlan?.required_change).toBe(5);
+      expect(session.multiMetricResult).toEqual(cached);
+      expect(session.selectedMetricPlan?.required_change).toBe(5);
     });
 
     it('renders all planned metrics from multiMetricResult.metrics', () => {
@@ -293,7 +293,7 @@ describe('PlannerComponent', () => {
         target: 4.5,
         final_chain: 4.4,
       };
-      component.multiMetricResult = {
+      session.multiMetricResult = {
         reference_year: 2024,
         reference_month: 1,
         n_months: 6,
@@ -301,7 +301,7 @@ describe('PlannerComponent', () => {
       };
       fixture.detectChanges();
 
-      expect(getPlannedMetricResults(component.multiMetricResult).map((p) => p.metric_id)).toEqual([
+      expect(getPlannedMetricResults(session.multiMetricResult).map((p) => p.metric_id)).toEqual([
         'five_percent',
         'tts',
       ]);
@@ -312,106 +312,82 @@ describe('PlannerComponent', () => {
     });
   });
 
-  describe('Chain / Store tabs (PR-A + PR-B)', () => {
-    it('defaults to chain mode and selects first store after baseline', fakeAsync(() => {
+  describe('Chain page / Store route', () => {
+    it('defaults to chain overall view and selects first store after baseline', fakeAsync(() => {
       fixture.detectChanges();
       tick();
 
-      expect(component.visualizationMode).toBe('chain');
-      expect(component.availableStoreIds).toEqual([1, 2]);
-      expect(component.selectedStoreId).toBe(1);
+      expect(session.chainView).toBe('chain-overall-view');
+      expect(session.availableStoreIds).toEqual([1, 2]);
+      expect(session.selectedStoreId).toBe(1);
     }));
 
-    it('shows store detail card after switching to Store tab', fakeAsync(() => {
+    it('toolbar exposes Store link to /store', () => {
       fixture.detectChanges();
-      tick();
-      component.baseline = fivePercentBaseline;
-      component.runPlanner();
-      component.visualizationMode = 'store';
-      fixture.detectChanges();
-
-      const text = fixture.nativeElement.textContent as string;
-      expect(text).toContain('Store detail');
-      expect(text).toContain('Store 1');
-      expect(text).toContain('Chain target');
-      expect(text).toContain('Monthly trajectory');
-      expect(text).not.toContain('detailed card coming next');
-    }));
-
-    it('updates selectedStoreId from Store tab dropdown', () => {
-      component.selectedStoreId = 1;
-      component.onSelectedStoreIdChange(2);
-      expect(component.selectedStoreId).toBe(2);
+      const storeLink = fixture.debugElement.query(By.css('a[routerLink="/store"]'));
+      expect(storeLink).not.toBeNull();
     });
 
-    it('resets plan and mode on resetApp, then reselects store from baseline', fakeAsync(() => {
+    it('navigates to store page with plan state in session', fakeAsync(() => {
+      const router = TestBed.inject(Router);
       fixture.detectChanges();
       tick();
-      component.runPlanner();
-      component.visualizationMode = 'store';
-      component.selectedStoreId = 2;
+      session.baseline = fivePercentBaseline;
+      session.runPlanner();
+      tick();
 
-      component.resetApp();
-      expect(component.visualizationMode).toBe('chain');
-      expect(component.multiMetricResult).toBeNull();
+      void router.navigateByUrl('/store');
+      tick();
+      fixture.detectChanges();
+
+      expect(router.url).toContain('/store');
+      expect(session.hasPlannedMetrics).toBeTrue();
+      expect(session.selectedStoreId).toBe(1);
+    }));
+
+    it('resets plan and chain view on resetApp, then reselects store from baseline', fakeAsync(() => {
+      fixture.detectChanges();
+      tick();
+      session.runPlanner();
+      session.setChainView('set-estimates');
+      session.selectedStoreId = 2;
+
+      session.resetApp();
+      expect(session.chainView).toBe('chain-overall-view');
+      expect(session.multiMetricResult).toBeNull();
 
       tick();
-      expect(component.selectedStoreId).toBe(1);
+      expect(session.selectedStoreId).toBe(1);
     }));
   });
 
-  describe('Deep-link view/storeId (PR-E E3)', () => {
-    it('applies ?view=store&storeId=2 after baseline loads', fakeAsync(() => {
-      const router = TestBed.inject(Router);
+  describe('Deep-link storeId on /store', () => {
+    it('applies storeId from query into session', fakeAsync(() => {
       fixture.detectChanges();
       tick();
 
-      void router.navigate([''], { queryParams: { view: 'store', storeId: '2' } });
-      tick();
-      fixture.detectChanges();
+      session.applyStoreIdFromQuery('2');
+      session.ensureSelectedStoreId();
 
-      expect(component.visualizationMode).toBe('store');
-      expect(component.selectedStoreId).toBe(2);
+      expect(session.selectedStoreId).toBe(2);
     }));
+  });
 
-    it('writes query params when switching to Store tab', fakeAsync(() => {
-      const router = TestBed.inject(Router);
+  describe('TopToolbar chain view', () => {
+    it('defaults to Chain overall view label', () => {
+      fixture.detectChanges();
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('Chain overall view');
+    });
+
+    it('switches to Set estimates placeholder', fakeAsync(() => {
       fixture.detectChanges();
       tick();
-
-      component.onVisualizationModeChange('store');
-      tick();
-
-      expect(router.url).toContain('view=store');
-      expect(router.url).toContain('storeId=1');
-    }));
-
-    it('updates storeId in URL from dropdown', fakeAsync(() => {
-      const router = TestBed.inject(Router);
+      session.setChainView('set-estimates');
       fixture.detectChanges();
-      tick();
 
-      component.onVisualizationModeChange('store');
-      component.onSelectedStoreIdChange(2);
-      tick();
-
-      expect(router.url).toContain('view=store');
-      expect(router.url).toContain('storeId=2');
-    }));
-
-    it('clears view/storeId query params in chain mode', fakeAsync(() => {
-      const router = TestBed.inject(Router);
-      fixture.detectChanges();
-      tick();
-
-      component.onVisualizationModeChange('store');
-      component.onSelectedStoreIdChange(2);
-      tick();
-      component.onVisualizationModeChange('chain');
-      tick();
-
-      expect(router.url).not.toContain('view=store');
-      expect(router.url).not.toContain('storeId=');
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('Coming soon — Set estimates view');
     }));
   });
 });

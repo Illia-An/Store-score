@@ -1,90 +1,72 @@
-@if (showModeSelector) {
-  <div class="mode-bar">
-    <span class="mode-label">View</span>
-    <mat-button-toggle-group
-      class="mode-toggle"
-      [value]="visualizationMode"
-      (change)="onModeChange($event.value)"
-      aria-label="Visualization view"
-    >
-      <mat-button-toggle value="chain">Chain</mat-button-toggle>
-      <mat-button-toggle value="store">Store</mat-button-toggle>
-    </mat-button-toggle-group>
-  </div>
-}
+@if (isSetEstimates) {
+  <mat-card class="panel">
+    <mat-card-header>
+      <mat-card-title>Chain view</mat-card-title>
+      <mat-card-subtitle>Set estimates</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      <div class="placeholder">Coming soon — Set estimates view</div>
+    </mat-card-content>
+  </mat-card>
+} @else if (hasPlannedMetrics) {
+  <mat-card class="panel">
+    <mat-card-header>
+      <mat-card-title>Chain view</mat-card-title>
+      <mat-card-subtitle>Heatmap of store weights and KPIs</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      @if (selectedMetricPlan; as plan) {
+        <app-projection-heatmap
+          [planResult]="plan"
+          [metricConfig]="metricConfigForPlan(plan)"
+          [baseline]="baseline"
+          [selectedStoreIds]="selectedStoreIds"
+          (storeSelectionChange)="onStoreSelectionChange($event)"
+        />
+      } @else {
+        <p class="empty-hint">
+          No plan for the selected metric yet. Run the planner for this metric.
+        </p>
+      }
+    </mat-card-content>
+  </mat-card>
 
-@if (visualizationMode === 'chain') {
-  @if (hasPlannedMetrics) {
+  <mat-card class="panel">
+    <mat-card-header>
+      <mat-card-title>Metrics overview</mat-card-title>
+      <mat-card-subtitle>All planned metrics at chain level</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      <app-metric-overview [planResult]="multiMetricResult!" />
+    </mat-card-content>
+  </mat-card>
+
+  @for (plan of plannedMetricResults; track plan.metric_id) {
+    @let metric = metricConfigForPlan(plan);
     <mat-card class="panel">
       <mat-card-header>
-        <mat-card-title>Metrics overview</mat-card-title>
-        <mat-card-subtitle>All planned metrics at chain level</mat-card-subtitle>
+        <mat-card-title>
+          Results — {{ metric.label }}
+          @if (referencePeriodLabel) {
+            {{ referencePeriodLabel }}
+          }
+        </mat-card-title>
       </mat-card-header>
       <mat-card-content>
-        <app-metric-overview [planResult]="multiMetricResult!" />
+        <app-metric-detail [planResult]="plan" />
+        <app-metric-chart [planResult]="plan" />
       </mat-card-content>
     </mat-card>
-
-    @for (plan of plannedMetricResults; track plan.metric_id) {
-      @let metric = metricConfigForPlan(plan);
-      <mat-card class="panel">
-        <mat-card-header>
-          <mat-card-title>
-            Results — {{ metric.label }}
-            @if (referencePeriodLabel) {
-              {{ referencePeriodLabel }}
-            }
-          </mat-card-title>
-        </mat-card-header>
-        <mat-card-content>
-          <app-metric-detail [planResult]="plan" />
-          <app-metric-chart [planResult]="plan" />
-        </mat-card-content>
-      </mat-card>
-    }
   }
 } @else {
   <mat-card class="panel">
     <mat-card-header>
-      <mat-card-title>Store detail</mat-card-title>
-      <mat-card-subtitle>
-        One restaurant relative to the chain target
-      </mat-card-subtitle>
+      <mat-card-title>Chain view</mat-card-title>
+      <mat-card-subtitle>Heatmap of store weights and KPIs</mat-card-subtitle>
     </mat-card-header>
     <mat-card-content>
-      @if (!hasPlannedMetrics) {
-        <p class="empty-hint">Run the planner first to inspect a store.</p>
-      } @else if (!storeIds.length) {
-        <p class="empty-hint">No stores available for this plan.</p>
-      } @else {
-        <mat-form-field appearance="outline" class="store-select">
-          <mat-label>Store ID</mat-label>
-          <mat-select
-            [ngModel]="selectedStoreId"
-            (ngModelChange)="onStoreIdChange($event)"
-            aria-label="Select store"
-          >
-            @for (storeId of storeIds; track storeId) {
-              <mat-option [value]="storeId">{{ storeId }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-
-        @if (selectedStoreId == null) {
-          <p class="empty-hint">Select a store to see its plan detail.</p>
-        } @else if (!selectedMetricPlan) {
-          <p class="empty-hint">
-            No plan for the selected metric yet. Run the planner for this metric.
-          </p>
-        } @else {
-          <app-store-detail
-            [planResult]="selectedMetricPlan"
-            [storeId]="selectedStoreId"
-            [baseline]="baseline"
-            [maxMonthlyImprove]="maxMonthlyImprove"
-          />
-        }
-      }
+      <div class="placeholder heatmap-placeholder">Heatmap</div>
+      <p class="empty-hint">Run the planner to populate the chain heatmap.</p>
     </mat-card-content>
   </mat-card>
 }

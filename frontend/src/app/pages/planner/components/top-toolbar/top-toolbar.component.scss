@@ -1,0 +1,20 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 2rem;
+}
+
+.chain-view-btn {
+  min-width: 11rem;
+  justify-content: space-between;
+}
+
+.reset-btn {
+  margin-left: auto;
+}
+
+.active-link {
+  background: rgba(25, 118, 210, 0.08);
+}

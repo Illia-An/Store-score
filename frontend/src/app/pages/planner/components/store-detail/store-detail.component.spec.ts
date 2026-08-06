@@ -76,10 +76,7 @@ describe('StoreDetailComponent', () => {
     expect(text).toContain('Store 1 vs chain + monthly change (%)');
     expect(fixture.debugElement.query(By.css('app-store-combo-chart'))).not.toBeNull();
     expect(fixture.debugElement.query(By.css('svg.combo-chart'))).not.toBeNull();
-    expect(text).toContain('Projection heatmap');
-    expect(fixture.debugElement.query(By.css('app-projection-heatmap'))).not.toBeNull();
-    expect(fixture.debugElement.query(By.css('app-projection-heatmap .data-table'))).not.toBeNull();
-    expect(fixture.debugElement.query(By.css('app-projection-heatmap .store-chips'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('app-projection-heatmap'))).toBeNull();
   });
 
   it('renders TTS store with lower-is-better gap label', () => {

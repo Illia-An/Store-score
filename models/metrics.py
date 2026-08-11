@@ -123,7 +123,7 @@ TTS = MetricSpec(
     floor=2.0,
     ceiling=15.0,
     column="TTS",
-    default_target=4.5,
+    default_target=4.0,
 )
 
 DEFAULT_METRIC_ID = FIVE_PERCENT.id

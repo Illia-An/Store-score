@@ -1,5 +1,6 @@
 import { Component, Input } from '@angular/core';
 
+import { chartPointTooltip } from '../../../../core/models/metric.config';
 import {
   BaselineResponse,
   buildStoreContributionWeightModel,
@@ -22,6 +23,7 @@ export class StoreContributionWeightChartComponent {
   @Input() baseline: BaselineResponse | null = null;
   @Input() storeId: number | null = null;
 
+  readonly chartPointTooltip = chartPointTooltip;
   readonly layout: ChartLayout = {
     width: 520,
     height: 88,

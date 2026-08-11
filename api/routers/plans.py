@@ -4,7 +4,12 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 
 from api.dependencies import prepared_data_dependency
-from api.schemas.planning import PlanRequest, PlanResponse
+from api.schemas.planning import (
+    PlanRequest,
+    PlanResponse,
+    PlanSaveCachedRequest,
+    PlanSaveResponse,
+)
 from api.serializers import export_filename, serialize_multi_metric_plan_result
 from models.types import MultiMetricPlanResult, PreparedData, SharedPlanningParams
 from services.export_service import (
@@ -14,7 +19,10 @@ from services.export_service import (
     format_projection_columns,
 )
 from services.multi_metric_planning_service import run_multi_metric_planner
-
+from services.targets_save_service import (
+    CachedMetricProjections,
+    save_cached_plan_targets,
+)
 router = APIRouter(prefix="/plans", tags=["plans"])
 
 
@@ -91,4 +99,37 @@ def export_plan(
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"'
         },
+    )
+
+
+@router.post(
+    "/save",
+    response_model=PlanSaveResponse,
+    summary="Save cached plan estimates to TargetsByMetrics",
+    description=(
+        "UPSERTs store×metric×year×month rows from an already-computed plan cache "
+        "(UI ``multiMetricResult``) into ``storeDetail.dbo.TargetsByMetrics``. "
+        "Does not re-run the planner — every metric present in ``metrics`` is saved."
+    ),
+)
+def save_plan(
+    body: PlanSaveCachedRequest,
+    prepared: PreparedData = Depends(prepared_data_dependency),
+) -> PlanSaveResponse:
+    cached = {
+        metric_id: CachedMetricProjections(projections=payload.projections)
+        for metric_id, payload in body.metrics.items()
+    }
+    result = save_cached_plan_targets(
+        metrics=cached,
+        prepared=prepared,
+        ref=(body.reference_year, body.reference_month),
+    )
+    return PlanSaveResponse(
+        rows_written=result.rows_written,
+        metric_types=list(result.metric_types),
+        store_count=result.store_count,
+        reference_year=body.reference_year,
+        reference_month=body.reference_month,
+        n_months=body.n_months,
     )

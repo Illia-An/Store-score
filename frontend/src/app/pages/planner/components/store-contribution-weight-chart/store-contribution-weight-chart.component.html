@@ -23,7 +23,11 @@
         [attr.width]="trackWidth"
         height="18"
         rx="4"
-      />
+      >
+        <title>{{
+          chartPointTooltip('Weight', 'Rest of chain', formatPercent(w.restPercent))
+        }}</title>
+      </rect>
       <rect
         class="store-share"
         [attr.x]="trackX"
@@ -31,7 +35,11 @@
         [attr.width]="storeBarWidth"
         height="18"
         rx="4"
-      />
+      >
+        <title>{{
+          chartPointTooltip('Weight', 'This store', formatPercent(w.weightPercent))
+        }}</title>
+      </rect>
       <text class="bar-label store" [attr.x]="trackX + 6" [attr.y]="trackY + 13" text-anchor="start">
         This store
       </text>

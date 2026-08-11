@@ -269,3 +269,45 @@ class PlanResponse(BaseModel):
     summary: PlanSummary | None = None
     projections: list[StoreProjection] | None = None
     chain_trajectory: list[MonthScore] | None = None
+
+
+class PlanSaveResponse(BaseModel):
+    """Result of UPSERT into ``storeDetail.dbo.TargetsByMetrics``."""
+
+    rows_written: int
+    metric_types: list[str]
+    store_count: int
+    reference_year: int
+    reference_month: int
+    n_months: int
+
+
+class PlanSaveMetricPayload(BaseModel):
+    """Cached metric slice needed to persist estimates (no re-plan)."""
+
+    projections: list[StoreProjection] = Field(
+        min_length=1,
+        description="Calendar-labeled store projections from the last plan run(s).",
+    )
+
+
+class PlanSaveCachedRequest(BaseModel):
+    """Persist already-computed multi-metric plan cache (UI ``multiMetricResult``).
+
+    Does **not** re-run the planner. Saves every metric present in ``metrics``.
+    """
+
+    reference_year: int = Field(ge=2000)
+    reference_month: int = Field(ge=1, le=12)
+    n_months: int = Field(ge=1, le=60)
+    metrics: dict[str, PlanSaveMetricPayload] = Field(
+        min_length=1,
+        description="metric_id → projections from merged client plan cache.",
+    )
+
+    @model_validator(mode="after")
+    def _validate_metric_ids(self) -> PlanSaveCachedRequest:
+        unknown = sorted(set(self.metrics) - set(METRICS))
+        if unknown:
+            raise ValueError(f"Unknown metric id(s) in save payload: {unknown}")
+        return self

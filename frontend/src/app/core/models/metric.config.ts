@@ -38,7 +38,7 @@ export const METRIC_CONFIG: MetricConfig[] = [
     label: 'Time To Serve',
     unit: 'min',
     direction: 'lower_is_better',
-    defaultTarget: 4.5,
+    defaultTarget: 4,
     defaultMonthlyCap: 0.35,
     floor: 2,
     ceiling: 15,
@@ -107,6 +107,31 @@ export function formatMetricValue(
   }
   const precision = digits ?? metricValueDecimals(metric);
   return `${value.toFixed(precision)} ${metric.unit}`;
+}
+
+/**
+ * SVG chart hover label: ``period · series · value``.
+ *
+ * Pass a pre-formatted string as ``value`` when the metric unit does not apply
+ * (e.g. weight percent, monthly delta already formatted).
+ */
+export function chartPointTooltip(
+  periodLabel: string,
+  seriesLabel: string,
+  value: number | string | null | undefined,
+  metric?: MetricConfig | null,
+): string {
+  let formatted: string;
+  if (typeof value === 'string') {
+    formatted = value;
+  } else if (value == null || Number.isNaN(value)) {
+    formatted = '—';
+  } else if (metric) {
+    formatted = formatMetricValue(value, metric);
+  } else {
+    formatted = String(value);
+  }
+  return `${periodLabel} · ${seriesLabel} · ${formatted}`;
 }
 
 /** Format required / achievable change for summary cards (direction-aware). */

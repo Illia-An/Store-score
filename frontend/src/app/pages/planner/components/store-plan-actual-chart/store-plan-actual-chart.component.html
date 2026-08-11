@@ -1,0 +1,83 @@
+@if (hasData && metric; as m) {
+  <div class="chart-wrap">
+    <div class="chart-header">
+      <span class="chart-title">{{ chartTitle }}</span>
+      <span class="chart-meta">{{ m.label }} · {{ m.unit }} · {{ directionLabelWithArrow(m) }}</span>
+    </div>
+
+    <div class="legend" aria-hidden="true">
+      <span class="legend-item store"><i></i>Store (plan)</span>
+      <span class="legend-item actual"><i></i>Actual</span>
+      <span class="legend-item chain"><i></i>Chain</span>
+    </div>
+
+    <svg
+      class="plan-actual-chart"
+      [attr.viewBox]="svgViewBox"
+      role="img"
+      [attr.aria-label]="chartTitle"
+    >
+      @for (tick of yTicks; track tick.label) {
+        <line
+          class="grid-line"
+          [attr.x1]="layout.padding.left"
+          [attr.y1]="tick.y"
+          [attr.x2]="layout.width - layout.padding.right"
+          [attr.y2]="tick.y"
+        />
+        <text class="y-tick" [attr.x]="layout.padding.left - 6" [attr.y]="tick.y + 4" text-anchor="end">
+          {{ tick.label }}
+        </text>
+      }
+
+      @for (bar of storePlanBars; track bar.label + '-plan') {
+        <rect
+          class="store-bar"
+          [attr.x]="bar.x"
+          [attr.y]="bar.y"
+          [attr.width]="bar.width"
+          [attr.height]="bar.height"
+        >
+          <title>{{ chartPointTooltip(bar.label, 'Store (plan)', bar.value, m) }}</title>
+        </rect>
+      }
+
+      @for (bar of actualBars; track bar.label + '-actual') {
+        <rect
+          class="actual-bar"
+          [attr.x]="bar.x"
+          [attr.y]="bar.y"
+          [attr.width]="bar.width"
+          [attr.height]="bar.height"
+        >
+          <title>{{ chartPointTooltip(bar.label, 'Actual', bar.value, m) }}</title>
+        </rect>
+      }
+
+      <path class="chain-line" [attr.d]="chainLinePath" />
+
+      @for (plotted of plottedChain; track plotted.point.index) {
+        @if (plotted.y != null) {
+          <circle class="chain-point" [attr.cx]="plotted.x" [attr.cy]="plotted.y" r="3.5">
+            <title>{{ chartPointTooltip(plotted.point.label, 'Chain', plotted.score, m) }}</title>
+          </circle>
+        }
+      }
+
+      @for (tick of xTicks; track tick.label) {
+        <text class="x-tick" [attr.x]="tick.x" [attr.y]="layout.height - 14" text-anchor="middle">
+          {{ tick.label }}
+        </text>
+      }
+
+      <text class="x-axis-label" [attr.x]="layout.width / 2" [attr.y]="layout.height - 2" text-anchor="middle">
+        Month
+      </text>
+    </svg>
+  </div>
+} @else {
+  <p class="empty-hint">
+    Oops — try to run planner.
+    <a routerLink="/">Back to configuration</a>
+  </p>
+}

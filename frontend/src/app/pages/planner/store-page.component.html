@@ -2,42 +2,62 @@
   <app-top-toolbar />
 
   <div class="store-page-header">
-    <a mat-icon-button routerLink="/" aria-label="Back to configuration">
+    <a mat-icon-button routerLink="/" aria-label="Back to chain view">
       <mat-icon>arrow_back</mat-icon>
     </a>
-    <div class="kpi-bar">{{ session.selectedMetricConfig.label }}</div>
+    <div class="kpi-bar">
+      @if (session.showStoreDashboard) {
+        All metrics
+      } @else {
+        {{ session.selectedMetricConfig.label }}
+      }
+    </div>
   </div>
 
-  <p class="section-label">Visuals for selected restaurant</p>
+  @if (session.availableStoreIds.length) {
+    <mat-form-field appearance="outline" class="store-select">
+      <mat-label>Store ID</mat-label>
+      <mat-select
+        [ngModel]="session.selectedStoreId"
+        (ngModelChange)="onStoreIdChange($event)"
+        aria-label="Select store"
+      >
+        @for (storeId of session.availableStoreIds; track storeId) {
+          <mat-option [value]="storeId">{{ storeId }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
 
-  <mat-card class="panel">
-    <mat-card-header>
-      <mat-card-title>Store detail</mat-card-title>
-      <mat-card-subtitle>One restaurant relative to the chain target</mat-card-subtitle>
-    </mat-card-header>
-    <mat-card-content>
-      @if (!session.hasPlannedMetrics) {
-        <p class="empty-hint">
-          Run the planner first to inspect a store.
-          <a routerLink="/">Back to configuration</a>
-        </p>
-      } @else if (!session.availableStoreIds.length) {
-        <p class="empty-hint">No stores available for this plan.</p>
-      } @else {
-        <mat-form-field appearance="outline" class="store-select">
-          <mat-label>Store ID</mat-label>
-          <mat-select
-            [ngModel]="session.selectedStoreId"
-            (ngModelChange)="onStoreIdChange($event)"
-            aria-label="Select store"
-          >
-            @for (storeId of session.availableStoreIds; track storeId) {
-              <mat-option [value]="storeId">{{ storeId }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
+  @if (session.showStoreDashboard) {
+    <p class="section-label">Store dashboard</p>
+    <app-store-dashboard
+      [storeId]="session.selectedStoreId"
+      [multiMetricResult]="session.multiMetricResult"
+      [baseline]="session.baseline"
+      [actualByMetricPeriod]="session.storeDashboardActualByMetricPeriod()"
+      [loadingActuals]="session.loadingDashboardActuals"
+      [referenceYear]="session.referenceForm.value.year"
+      [referenceMonth]="session.referenceForm.value.month"
+      [nMonths]="session.nMonthsForDashboard"
+    />
+  } @else {
+    <p class="section-label">Visuals for selected restaurant</p>
 
-        @if (session.selectedStoreId == null) {
+    <mat-card class="panel">
+      <mat-card-header>
+        <mat-card-title>Store detail</mat-card-title>
+        <mat-card-subtitle>One restaurant relative to the chain target</mat-card-subtitle>
+      </mat-card-header>
+      <mat-card-content>
+        @if (!session.hasPlannedMetrics) {
+          <p class="empty-hint">
+            Run the planner first to inspect a store.
+            <a routerLink="/">Back to configuration</a>
+          </p>
+        } @else if (!session.availableStoreIds.length) {
+          <p class="empty-hint">No stores available for this plan.</p>
+        } @else if (session.selectedStoreId == null) {
           <p class="empty-hint">Select a store to see its plan detail.</p>
         } @else if (!session.selectedMetricPlan) {
           <p class="empty-hint">
@@ -48,10 +68,15 @@
             [planResult]="session.selectedMetricPlan"
             [storeId]="session.selectedStoreId"
             [baseline]="session.baseline"
-            [maxMonthlyImprove]="session.maxMonthlyImprove"
+            [actualByPeriod]="
+              session.storeActualByPeriodForMetric(
+                session.selectedStoreId,
+                session.selectedMetricId
+              )
+            "
           />
         }
-      }
-    </mat-card-content>
-  </mat-card>
+      </mat-card-content>
+    </mat-card>
+  }
 </div>

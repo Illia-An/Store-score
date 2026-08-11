@@ -41,7 +41,11 @@
           [attr.y1]="targetY"
           [attr.x2]="layout.width - layout.padding.right"
           [attr.y2]="targetY"
-        />
+        >
+          <title>{{
+            chartPointTooltip('Target', 'Chain target', points[0].target, m)
+          }}</title>
+        </line>
         <text
           class="target-label"
           [attr.x]="layout.width - layout.padding.right"
@@ -55,7 +59,9 @@
       <path class="store-line" [attr.d]="storeLinePath" />
 
       @for (p of plotted; track p.point.index) {
-        <circle class="store-point" [attr.cx]="p.x" [attr.cy]="p.yStore" r="4" />
+        <circle class="store-point" [attr.cx]="p.x" [attr.cy]="p.yStore" r="4">
+          <title>{{ chartPointTooltip(p.point.label, 'Store', p.point.storeScore, m) }}</title>
+        </circle>
         <text class="point-value" [attr.x]="p.x" [attr.y]="p.yStore - 8" text-anchor="middle">
           {{ formatMetricValue(p.point.storeScore, m) }}
         </text>

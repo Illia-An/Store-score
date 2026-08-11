@@ -454,7 +454,7 @@ export function chainScoreForPeriod(
 }
 
 /** Display label for a projection period column (e.g. ``2/2024``). */
-export function periodLabel(period: MonthScore): string {
+export function periodLabel(period: Pick<MonthScore, 'year' | 'month'>): string {
   return `${period.month}/${period.year}`;
 }
 
@@ -570,6 +570,243 @@ export function buildStoreVsChainChartPoints(
   });
 }
 
+/**
+ * Primary Store-page lens point: plan store, plan chain, and baseline (actual).
+ *
+ * ``baselineScore`` uses the same fact resolution as {@link buildStorePlanActualChartPoints}:
+ * source-backed ``actualByPeriod`` when present, else baseline on the reference month only.
+ * Later months without facts stay ``null`` (no invented line to year end).
+ */
+export interface StorePlanLensPoint {
+  index: number;
+  label: string;
+  year: number;
+  month: number;
+  storeScore: number | null;
+  chainScore: number | null;
+  /** Observed store value — null when unknown / not on reference without series. */
+  baselineScore: number | null;
+}
+
+export interface StorePlanLensOptions {
+  baselineStore?: StoreBaseline | null;
+  referenceYear?: number | null;
+  referenceMonth?: number | null;
+  /**
+   * Optional historical actuals keyed ``${year}-${month}``.
+   * When present, preferred for Baseline (actual) (including months after reference).
+   */
+  actualByPeriod?: Record<string, number> | null;
+}
+
+/**
+ * Build Store / Chain / Baseline series for the primary store plan lens.
+ *
+ * Periods follow {@link buildStoreVsChainChartPoints}. Returns ``[]`` when the
+ * store has no projection months (caller shows empty state).
+ *
+ * Baseline (actual) resolution matches plan vs actual:
+ * 1. ``actualByPeriod`` for the calendar key when present
+ * 2. else baseline score on the reference month only
+ */
+export function buildStorePlanLensPoints(
+  plan: MetricPlanResult | null,
+  storeId: number,
+  options: StorePlanLensOptions | null | undefined = null,
+): StorePlanLensPoint[] {
+  const base = buildStoreVsChainChartPoints(plan, storeId);
+  if (!base.length) {
+    return [];
+  }
+
+  const baselineStore = options?.baselineStore ?? null;
+  const referenceYear = options?.referenceYear ?? null;
+  const referenceMonth = options?.referenceMonth ?? null;
+  const actualByPeriod = options?.actualByPeriod ?? null;
+  const baselineScore =
+    baselineStore != null && Number.isFinite(baselineStore.score) ? baselineStore.score : null;
+
+  return base.map((point) => {
+    const key = `${point.year}-${point.month}`;
+    let periodBaseline: number | null = null;
+    const fromSeries = actualByPeriod?.[key];
+    if (fromSeries != null && Number.isFinite(fromSeries)) {
+      periodBaseline = Number(fromSeries);
+    } else if (
+      referenceYear != null &&
+      referenceMonth != null &&
+      point.year === referenceYear &&
+      point.month === referenceMonth &&
+      baselineScore != null
+    ) {
+      periodBaseline = baselineScore;
+    }
+
+    return {
+      index: point.index,
+      label: point.label,
+      year: point.year,
+      month: point.month,
+      storeScore: point.storeScore,
+      chainScore: point.chainScore,
+      baselineScore: periodBaseline,
+    };
+  });
+}
+
+/**
+ * Store-page bar+line chart point: store plan / actual / chain.
+ *
+ * ``actualScore`` is set only for periods that are not in the future relative to
+ * the reference month (glossary: Baseline value). v1 typically has actual only
+ * on the reference period; later months stay ``null`` (no bar into the future).
+ */
+export interface StorePlanActualChartPoint {
+  index: number;
+  label: string;
+  year: number;
+  month: number;
+  /** Planned end-of-month store value (estimates). */
+  storePlanScore: number | null;
+  /** Observed store value — null when unknown or future vs reference. */
+  actualScore: number | null;
+  chainScore: number | null;
+}
+
+export interface StorePlanActualChartOptions {
+  baselineStore?: StoreBaseline | null;
+  referenceYear?: number | null;
+  referenceMonth?: number | null;
+  /**
+   * Optional historical actuals keyed ``${year}-${month}``.
+   * When present, these source-backed values are preferred for Actual bars
+   * (including months after the plan reference). When omitted, only the
+   * reference-month baseline score is used as actual.
+   */
+  actualByPeriod?: Record<string, number> | null;
+}
+
+function periodSortKey(year: number, month: number): number {
+  return year * 12 + month;
+}
+
+function isFutureVsReference(
+  year: number,
+  month: number,
+  referenceYear: number,
+  referenceMonth: number,
+): boolean {
+  return periodSortKey(year, month) > periodSortKey(referenceYear, referenceMonth);
+}
+
+/**
+ * Build Store (plan) / Actual / Chain series for the bar+line store chart.
+ *
+ * Ensures the reference month is on the X axis when known so the actual bar is
+ * visible even if plan projections start after the reference.
+ *
+ * Actual resolution:
+ * 1. ``actualByPeriod`` for the calendar key when present (source-backed fact)
+ * 2. else baseline score on the reference month only (no invented future)
+ */
+export function buildStorePlanActualChartPoints(
+  plan: MetricPlanResult | null,
+  storeId: number,
+  options: StorePlanActualChartOptions | null | undefined = null,
+): StorePlanActualChartPoint[] {
+  if (!plan) {
+    return [];
+  }
+
+  const baselineStore = options?.baselineStore ?? null;
+  const referenceYear = options?.referenceYear ?? null;
+  const referenceMonth = options?.referenceMonth ?? null;
+  const actualByPeriod = options?.actualByPeriod ?? null;
+
+  const base = buildStoreVsChainChartPoints(plan, storeId);
+  const periodMap = new Map<string, { year: number; month: number }>();
+  for (const point of base) {
+    periodMap.set(`${point.year}-${point.month}`, { year: point.year, month: point.month });
+  }
+
+  if (referenceYear != null && referenceMonth != null) {
+    const refKey = `${referenceYear}-${referenceMonth}`;
+    if (!periodMap.has(refKey)) {
+      periodMap.set(refKey, { year: referenceYear, month: referenceMonth });
+    }
+  }
+
+  if (actualByPeriod) {
+    for (const key of Object.keys(actualByPeriod)) {
+      const [yearRaw, monthRaw] = key.split('-');
+      const year = Number(yearRaw);
+      const month = Number(monthRaw);
+      if (!Number.isFinite(year) || !Number.isFinite(month) || periodMap.has(key)) {
+        continue;
+      }
+      periodMap.set(key, { year, month });
+    }
+  }
+
+  if (!periodMap.size) {
+    return [];
+  }
+
+  const periods = [...periodMap.values()].sort((a, b) =>
+    a.year !== b.year ? a.year - b.year : a.month - b.month,
+  );
+
+  const byPeriod = new Map(base.map((point) => [`${point.year}-${point.month}`, point]));
+  const baselineScore =
+    baselineStore != null && Number.isFinite(baselineStore.score) ? baselineStore.score : null;
+  const projection = plan.projections.find((row) => row.store_id === storeId) ?? null;
+
+  return periods.map((period, index) => {
+    const key = `${period.year}-${period.month}`;
+    const aligned = byPeriod.get(key);
+    const stub: MonthScore = { year: period.year, month: period.month, score: 0 };
+
+    let actualScore: number | null = null;
+    const fromSeries = actualByPeriod?.[key];
+    if (fromSeries != null && Number.isFinite(fromSeries)) {
+      actualScore = Number(fromSeries);
+    } else if (
+      referenceYear != null &&
+      referenceMonth != null &&
+      period.year === referenceYear &&
+      period.month === referenceMonth &&
+      baselineScore != null &&
+      !isFutureVsReference(period.year, period.month, referenceYear, referenceMonth)
+    ) {
+      actualScore = baselineScore;
+    }
+
+    let chainScore = aligned?.chainScore ?? chainScoreForPeriod(plan, stub);
+    if (
+      chainScore == null &&
+      referenceYear === period.year &&
+      referenceMonth === period.month &&
+      Number.isFinite(plan.current_chain)
+    ) {
+      chainScore = plan.current_chain;
+    }
+
+    const storePlanScore =
+      aligned?.storeScore ??
+      (projection ? scoreForProjectionPeriod(projection, stub) : null);
+
+    return {
+      index,
+      label: periodLabel(stub),
+      year: period.year,
+      month: period.month,
+      storePlanScore,
+      actualScore,
+      chainScore,
+    };
+  });
+}
+
 /** One month on the Store combo chart (paired bars + monthly change). */
 export interface StoreComboChartPoint {
   index: number;
@@ -610,97 +847,6 @@ export function buildStoreComboChartPoints(
         planIndex >= 0 ? monthlyChangeAt(plan, storeId, planIndex) : null,
     };
   });
-}
-
-/** One month on the Store Improvement Pace sparkline/step chart. */
-export interface StoreImprovementPacePoint {
-  index: number;
-  label: string;
-  year: number;
-  month: number;
-  monthlyChange: number | null;
-}
-
-/**
- * Monthly improvement magnitude for one store (Allocation pace view).
- * Reuses combo alignment; series is Δ/month only.
- */
-export function buildStoreImprovementPacePoints(
-  plan: MetricPlanResult | null,
-  storeId: number,
-): StoreImprovementPacePoint[] {
-  return buildStoreComboChartPoints(plan, storeId).map((point) => ({
-    index: point.index,
-    label: point.label,
-    year: point.year,
-    month: point.month,
-    monthlyChange: point.monthlyChange,
-  }));
-}
-
-/** Sum of non-null monthly changes (total planned improvement magnitude). */
-export function sumStoreMonthlyChange(points: StoreImprovementPacePoint[]): number | null {
-  const values = points
-    .map((p) => p.monthlyChange)
-    .filter((v): v is number => v != null);
-  if (!values.length) {
-    return null;
-  }
-  return values.reduce((sum, value) => sum + value, 0);
-}
-
-/** Tolerance when deciding that a monthly change hit the monthly cap. */
-const MONTHLY_CAP_HIT_TOLERANCE = 1e-6;
-
-/** One month on the Monthly change vs Monthly cap bar chart. */
-export interface StoreMonthlyCapPoint {
-  index: number;
-  label: string;
-  year: number;
-  month: number;
-  /** Planned improvement magnitude (null when absent for this month). */
-  monthlyChange: number | null;
-  /** Planner monthly cap (`max_monthly_improve`) for this run. */
-  monthlyCap: number;
-  /** True when change is at/above the cap (within tolerance). */
-  hitCap: boolean;
-}
-
-/**
- * Compare one store's monthly improvement magnitudes to the plan monthly cap.
- *
- * ``hitCap`` uses absolute magnitude vs ``maxMonthlyImprove`` (planner magnitudes
- * are always non-negative). Returns ``[]`` when the store series is empty or
- * ``maxMonthlyImprove`` is missing/non-positive.
- */
-export function buildStoreMonthlyCapPoints(
-  plan: MetricPlanResult | null,
-  storeId: number,
-  maxMonthlyImprove: number | null | undefined,
-): StoreMonthlyCapPoint[] {
-  if (maxMonthlyImprove == null || !(maxMonthlyImprove > 0)) {
-    return [];
-  }
-  const cap = maxMonthlyImprove;
-  return buildStoreImprovementPacePoints(plan, storeId).map((point) => {
-    const change = point.monthlyChange;
-    const hitCap =
-      change != null && change + MONTHLY_CAP_HIT_TOLERANCE >= cap;
-    return {
-      index: point.index,
-      label: point.label,
-      year: point.year,
-      month: point.month,
-      monthlyChange: change,
-      monthlyCap: cap,
-      hitCap,
-    };
-  });
-}
-
-/** Count of months where the store improvement hit the monthly cap. */
-export function countStoreMonthsAtCap(points: StoreMonthlyCapPoint[]): number {
-  return points.filter((p) => p.hitCap).length;
 }
 
 /** One month on the Store vs Target Band area chart. */
@@ -924,6 +1070,266 @@ export function downloadPlanExport(blob: Blob, filename: string): void {
   anchor.download = filename;
   anchor.click();
   URL.revokeObjectURL(url);
+}
+
+/** Calendar month offset from a reference period (matches backend ``add_months``). */
+export function addMonths(year: number, month: number, n: number): { year: number; month: number } {
+  const total = year * 12 + (month - 1) + n;
+  return { year: Math.floor(total / 12), month: (total % 12) + 1 };
+}
+
+/**
+ * Horizon columns for Chain Dashboard.
+ * Offsets ``0..nMonths`` so column 0 is the reference month (planner month index 0).
+ */
+export function buildDashboardHorizonPeriods(
+  referenceYear: number,
+  referenceMonth: number,
+  nMonths: number,
+): Array<Pick<MonthScore, 'year' | 'month'>> {
+  const count = Math.max(0, Math.floor(nMonths));
+  const periods: Array<Pick<MonthScore, 'year' | 'month'>> = [];
+  for (let offset = 0; offset <= count; offset++) {
+    periods.push(addMonths(referenceYear, referenceMonth, offset));
+  }
+  return periods;
+}
+
+/** One metric block in the Chain Dashboard (estimate + actual rows). */
+export interface ChainDashboardMetricBlock {
+  metric: MetricConfig;
+  estimate: (number | null)[];
+  actual: (number | null)[];
+}
+
+export interface ChainDashboardTable {
+  periods: Array<Pick<MonthScore, 'year' | 'month'>>;
+  blocks: ChainDashboardMetricBlock[];
+}
+
+export interface BuildChainDashboardOptions {
+  referenceYear: number | null | undefined;
+  referenceMonth: number | null | undefined;
+  /** Planner ``n_months`` — used when no plan periods exist yet. */
+  nMonths: number;
+  /** Baseline chain score per metric at the reference month (actual fallback). */
+  baselineByMetric?: Record<string, number | null | undefined> | null;
+  /**
+   * Observed chain scores keyed ``metricId → "year-month" → score``.
+   * Prefer this for any horizon month present in the source.
+   */
+  actualByMetricPeriod?: Record<string, Record<string, number>> | null;
+}
+
+/**
+ * Build Chain Dashboard rows: estimate = plan ``chain_trajectory``; actual =
+ * observed chain scores for horizon months that exist in the source
+ * (``actualByMetricPeriod``), falling back to reference ``baselineByMetric``.
+ *
+ * Before any plan: metric structure + horizon columns from ``nMonths``; estimate empty.
+ */
+export function buildChainDashboardTable(
+  planResult: MultiMetricPlanResult | null,
+  options: BuildChainDashboardOptions,
+): ChainDashboardTable {
+  const refYear = options.referenceYear ?? planResult?.reference_year ?? null;
+  const refMonth = options.referenceMonth ?? planResult?.reference_month ?? null;
+  const nMonths = planResult?.n_months ?? options.nMonths;
+  const periods = resolveDashboardPeriods(planResult, refYear, refMonth, nMonths);
+  const baselineByMetric = options.baselineByMetric ?? {};
+  const actualByMetricPeriod = options.actualByMetricPeriod ?? {};
+
+  const blocks: ChainDashboardMetricBlock[] = METRIC_CONFIG.map((metric) => {
+    const plan = planResult?.metrics[metric.id] ?? null;
+    const estimate = periods.map((period) =>
+      plan ? chainScoreForPeriod(plan, period as MonthScore) : null,
+    );
+    const series = actualByMetricPeriod[metric.id] ?? {};
+    const baseline = baselineByMetric[metric.id];
+    const actual = periods.map((period) => {
+      const key = dashboardPeriodKey(period.year, period.month);
+      const fromSeries = series[key];
+      if (fromSeries != null && Number.isFinite(fromSeries)) {
+        return Number(fromSeries);
+      }
+      if (
+        refYear != null &&
+        refMonth != null &&
+        period.year === refYear &&
+        period.month === refMonth &&
+        baseline != null &&
+        Number.isFinite(baseline)
+      ) {
+        return Number(baseline);
+      }
+      return null;
+    });
+    return { metric, estimate, actual };
+  });
+
+  return { periods, blocks };
+}
+
+export interface BuildStoreDashboardOptions {
+  referenceYear: number | null | undefined;
+  referenceMonth: number | null | undefined;
+  nMonths: number;
+  /**
+   * Per-metric store baseline at the reference month (actual fallback).
+   * Prefer ``actualByMetricPeriod`` when multi-month source facts are loaded.
+   */
+  baselineByMetric?: Record<string, number | null | undefined> | null;
+  /**
+   * Observed store scores keyed ``metricId → "year-month" → score``.
+   * Used for any horizon month present in the source.
+   */
+  actualByMetricPeriod?: Record<string, Record<string, number>> | null;
+}
+
+/**
+ * Build Store Dashboard rows for one StoreID: estimate = store ``projections``;
+ * actual = source facts per period when available (else reference baseline /
+ * plan start at reference).
+ */
+export function buildStoreDashboardTable(
+  planResult: MultiMetricPlanResult | null,
+  storeId: number,
+  options: BuildStoreDashboardOptions,
+): ChainDashboardTable {
+  const refYear = options.referenceYear ?? planResult?.reference_year ?? null;
+  const refMonth = options.referenceMonth ?? planResult?.reference_month ?? null;
+  const nMonths = planResult?.n_months ?? options.nMonths;
+  const periods = resolveDashboardStorePeriods(planResult, storeId, refYear, refMonth, nMonths);
+  const baselineByMetric = options.baselineByMetric ?? {};
+  const actualByMetricPeriod = options.actualByMetricPeriod ?? {};
+
+  const blocks: ChainDashboardMetricBlock[] = METRIC_CONFIG.map((metric) => {
+    const plan = planResult?.metrics[metric.id] ?? null;
+    const projection = plan?.projections.find((row) => row.store_id === storeId) ?? null;
+    const estimate = periods.map((period) =>
+      projection ? scoreForProjectionPeriod(projection, period as MonthScore) : null,
+    );
+
+    let baseline = baselineByMetric[metric.id];
+    if ((baseline == null || !Number.isFinite(baseline)) && projection && refYear != null && refMonth != null) {
+      baseline = scoreForProjectionPeriod(projection, {
+        year: refYear,
+        month: refMonth,
+        score: 0,
+      });
+    }
+
+    const series = actualByMetricPeriod[metric.id] ?? {};
+    const actual = periods.map((period) => {
+      const key = dashboardPeriodKey(period.year, period.month);
+      const fromSeries = series[key];
+      if (fromSeries != null && Number.isFinite(fromSeries)) {
+        return Number(fromSeries);
+      }
+      if (
+        refYear != null &&
+        refMonth != null &&
+        period.year === refYear &&
+        period.month === refMonth &&
+        baseline != null &&
+        Number.isFinite(baseline)
+      ) {
+        return Number(baseline);
+      }
+      return null;
+    });
+    return { metric, estimate, actual };
+  });
+
+  return { periods, blocks };
+}
+
+/** ``year-month`` key for dashboard actual maps. */
+export function dashboardPeriodKey(year: number, month: number): string {
+  return `${year}-${month}`;
+}
+
+/** Whether a calendar month exists in loaded reference periods (source data). */
+export function isPeriodAvailableInSource(
+  periods: ReferencePeriods | null | undefined,
+  year: number,
+  month: number,
+): boolean {
+  const months = periods?.months_by_year?.[String(year)];
+  return Array.isArray(months) && months.includes(month);
+}
+
+/** Horizon columns for dashboards (plan periods, else ref..ref+nMonths). */
+export function resolveDashboardPeriods(
+  planResult: MultiMetricPlanResult | null,
+  referenceYear: number | null,
+  referenceMonth: number | null,
+  nMonths: number,
+): Array<Pick<MonthScore, 'year' | 'month'>> {
+  if (planResult) {
+    for (const metric of METRIC_CONFIG) {
+      const plan = planResult.metrics[metric.id];
+      const fromPlan = planProjectionPeriods(plan ?? null);
+      if (fromPlan.length) {
+        return fromPlan.map(({ year, month }) => ({ year, month }));
+      }
+    }
+  }
+  if (referenceYear != null && referenceMonth != null) {
+    return buildDashboardHorizonPeriods(referenceYear, referenceMonth, nMonths);
+  }
+  return [];
+}
+
+function resolveDashboardStorePeriods(
+  planResult: MultiMetricPlanResult | null,
+  storeId: number,
+  referenceYear: number | null,
+  referenceMonth: number | null,
+  nMonths: number,
+): Array<Pick<MonthScore, 'year' | 'month'>> {
+  if (planResult) {
+    for (const metric of METRIC_CONFIG) {
+      const plan = planResult.metrics[metric.id];
+      const projection = plan?.projections.find((row) => row.store_id === storeId);
+      if (projection?.months?.length) {
+        return projection.months.map(({ year, month }) => ({ year, month }));
+      }
+      const fromPlan = planProjectionPeriods(plan ?? null);
+      if (fromPlan.length) {
+        return fromPlan.map(({ year, month }) => ({ year, month }));
+      }
+    }
+  }
+  if (referenceYear != null && referenceMonth != null) {
+    return buildDashboardHorizonPeriods(referenceYear, referenceMonth, nMonths);
+  }
+  return [];
+}
+
+/**
+ * Horizon months that exist in the source ``reference-periods`` response.
+ * Future / missing months are excluded (Dashboard actual stays empty there).
+ */
+export function filterDashboardPeriodsAvailableInSource(
+  periods: Array<Pick<MonthScore, 'year' | 'month'>>,
+  referencePeriods: ReferencePeriods | null | undefined,
+): Array<Pick<MonthScore, 'year' | 'month'>> {
+  return periods.filter((period) =>
+    isPeriodAvailableInSource(referencePeriods, period.year, period.month),
+  );
+}
+
+/** Store score from a baseline response, if present. */
+export function storeBaselineScore(
+  baseline: BaselineResponse | null | undefined,
+  storeId: number,
+): number | null {
+  const row = baseline?.stores.find((store) => store.store_id === storeId);
+  if (row == null || !Number.isFinite(row.score)) {
+    return null;
+  }
+  return row.score;
 }
 
 export const DEFAULT_SHARED_PARAMS: Required<SharedPlanParams> = {

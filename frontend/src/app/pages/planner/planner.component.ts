@@ -21,6 +21,7 @@ import {
   TARGET_MUST_IMPROVE_MESSAGE,
 } from '../../core/models/metric.config';
 import { PlannerSessionService } from '../../core/services/planner-session.service';
+import { ChainDashboardComponent } from './components/chain-dashboard/chain-dashboard.component';
 import { PlannerVisualizationComponent } from './components/planner-visualization/planner-visualization.component';
 import { TopToolbarComponent } from './components/top-toolbar/top-toolbar.component';
 
@@ -39,6 +40,7 @@ import { TopToolbarComponent } from './components/top-toolbar/top-toolbar.compon
     MatProgressSpinnerModule,
     MatSnackBarModule,
     TopToolbarComponent,
+    ChainDashboardComponent,
     PlannerVisualizationComponent,
   ],
   templateUrl: './planner.component.html',
@@ -58,5 +60,6 @@ export class PlannerComponent implements OnInit {
 
   ngOnInit(): void {
     this.session.ensureInitialized();
+    this.session.setScopeKind('chain');
   }
 }

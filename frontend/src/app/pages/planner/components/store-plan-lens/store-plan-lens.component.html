@@ -1,0 +1,79 @@
+@if (hasData && metric; as m) {
+  <div class="chart-wrap">
+    <div class="chart-header">
+      <span class="chart-title">{{ chartTitle }}</span>
+      <span class="chart-meta">{{ m.label }} · {{ m.unit }} · {{ directionLabelWithArrow(m) }}</span>
+    </div>
+
+    <div class="legend" aria-hidden="true">
+      <span class="legend-item store"><i></i>Store</span>
+      <span class="legend-item chain"><i></i>Chain</span>
+      <span class="legend-item baseline"><i></i>Baseline (actual)</span>
+    </div>
+
+    <svg
+      class="plan-lens-chart"
+      [attr.viewBox]="svgViewBox"
+      role="img"
+      [attr.aria-label]="chartTitle"
+    >
+      @for (tick of yTicks; track tick.label) {
+        <line
+          class="grid-line"
+          [attr.x1]="layout.padding.left"
+          [attr.y1]="tick.y"
+          [attr.x2]="layout.width - layout.padding.right"
+          [attr.y2]="tick.y"
+        />
+        <text class="y-tick" [attr.x]="layout.padding.left - 6" [attr.y]="tick.y + 4" text-anchor="end">
+          {{ tick.label }}
+        </text>
+      }
+
+      <path class="baseline-line" [attr.d]="baselineLinePath" />
+      <path class="chain-line" [attr.d]="chainLinePath" />
+      <path class="store-line" [attr.d]="storeLinePath" />
+
+      @for (plotted of plottedBaseline; track plotted.point.index) {
+        @if (plotted.y != null) {
+          <circle class="baseline-point" [attr.cx]="plotted.x" [attr.cy]="plotted.y" r="3">
+            <title>{{
+              chartPointTooltip(plotted.point.label, 'Baseline (actual)', plotted.score, m)
+            }}</title>
+          </circle>
+        }
+      }
+
+      @for (plotted of plottedChain; track plotted.point.index) {
+        @if (plotted.y != null) {
+          <circle class="chain-point" [attr.cx]="plotted.x" [attr.cy]="plotted.y" r="3.5">
+            <title>{{ chartPointTooltip(plotted.point.label, 'Chain', plotted.score, m) }}</title>
+          </circle>
+        }
+      }
+
+      @for (plotted of plottedStore; track plotted.point.index) {
+        @if (plotted.y != null) {
+          <circle class="store-point" [attr.cx]="plotted.x" [attr.cy]="plotted.y" r="4">
+            <title>{{ chartPointTooltip(plotted.point.label, 'Store', plotted.score, m) }}</title>
+          </circle>
+        }
+      }
+
+      @for (tick of xTicks; track tick.label) {
+        <text class="x-tick" [attr.x]="tick.x" [attr.y]="layout.height - 14" text-anchor="middle">
+          {{ tick.label }}
+        </text>
+      }
+
+      <text class="x-axis-label" [attr.x]="layout.width / 2" [attr.y]="layout.height - 2" text-anchor="middle">
+        Month
+      </text>
+    </svg>
+  </div>
+} @else {
+  <p class="empty-hint">
+    Oops — try to run planner.
+    <a routerLink="/">Back to configuration</a>
+  </p>
+}

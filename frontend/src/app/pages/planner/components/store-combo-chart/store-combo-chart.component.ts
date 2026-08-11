@@ -1,6 +1,10 @@
 import { Component, Input } from '@angular/core';
 
-import { formatChangeValue, formatMetricValue } from '../../../../core/models/metric.config';
+import {
+  chartPointTooltip,
+  formatChangeValue,
+  formatMetricValue,
+} from '../../../../core/models/metric.config';
 import {
   buildStoreComboChartPoints,
   MetricPlanResult,
@@ -27,6 +31,7 @@ interface ChangeMarker {
   x: number;
   y: number;
   value: number;
+  label: string;
 }
 
 @Component({
@@ -41,6 +46,7 @@ export class StoreComboChartComponent {
 
   readonly formatMetricValue = formatMetricValue;
   readonly formatChangeValue = formatChangeValue;
+  readonly chartPointTooltip = chartPointTooltip;
 
   readonly layout: ChartLayout = {
     width: 560,
@@ -101,6 +107,7 @@ export class StoreComboChartComponent {
           x: this.groupCenterX(index),
           y: this.yForChange(point.monthlyChange),
           value: point.monthlyChange,
+          label: point.label,
         };
       })
       .filter((marker): marker is ChangeMarker => marker != null);

@@ -12,6 +12,7 @@ import {
   legacyPlanRequestToMultiMetric,
   MultiMetricBaselineResponse,
   MultiMetricPlanRequest,
+  MultiMetricPlanResult,
   parseContentDispositionFilename,
   PlanExportResponse,
   PlanRequest,
@@ -60,6 +61,39 @@ export class PlanningApiService {
    */
   runMultiMetricPlan(request: MultiMetricPlanRequest): Observable<PlanResponse> {
     return this.http.post<PlanResponse>(`${this.baseUrl}/plans`, request);
+  }
+
+  /**
+   * UPSERT already-computed plan cache into storeDetail.dbo.TargetsByMetrics.
+   * Sends every metric present in ``multiMetricResult`` (no planner re-run).
+   */
+  saveMultiMetricPlan(cached: MultiMetricPlanResult): Observable<{
+    rows_written: number;
+    metric_types: string[];
+    store_count: number;
+    reference_year: number;
+    reference_month: number;
+    n_months: number;
+  }> {
+    const body = {
+      reference_year: cached.reference_year,
+      reference_month: cached.reference_month,
+      n_months: cached.n_months,
+      metrics: Object.fromEntries(
+        Object.entries(cached.metrics).map(([metricId, plan]) => [
+          metricId,
+          { projections: plan.projections },
+        ]),
+      ),
+    };
+    return this.http.post<{
+      rows_written: number;
+      metric_types: string[];
+      store_count: number;
+      reference_year: number;
+      reference_month: number;
+      n_months: number;
+    }>(`${this.baseUrl}/plans/save`, body);
   }
 
   /** Export plan workbook — Excel formatting is server-side only. */

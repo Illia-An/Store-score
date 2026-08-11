@@ -4,19 +4,20 @@ import {
 } from '../../pages/planner/components/testing/visualization.fixtures';
 import {
   BaselineResponse,
+  buildChainDashboardTable,
   buildStoreComboChartPoints,
   buildStoreContributionWeightModel,
+  buildStoreDashboardTable,
   buildStoreGapChartModel,
-  buildStoreImprovementPacePoints,
-  buildStoreMonthlyCapPoints,
+  buildStorePlanActualChartPoints,
+  buildStorePlanLensPoints,
   buildStoreTargetBandPoints,
   buildStoreVsChainChartPoints,
-  countStoreMonthsAtCap,
+  filterDashboardPeriodsAvailableInSource,
   getStoreDetail,
   StoreBaseline,
   storeGapToTarget,
   storeTargetBandTrend,
-  sumStoreMonthlyChange,
 } from './planning.models';
 
 describe('getStoreDetail (PR-C)', () => {
@@ -260,6 +261,156 @@ describe('buildStoreVsChainChartPoints (PR-E E1.1)', () => {
   });
 });
 
+describe('buildStorePlanLensPoints', () => {
+  const baselineStore1: StoreBaseline = {
+    store_id: 1,
+    weight: 0.5,
+    score: 68,
+  };
+
+  it('returns empty when store has no projection', () => {
+    expect(
+      buildStorePlanLensPoints(fivePercentPlanResult, 999, {
+        baselineStore: baselineStore1,
+        referenceYear: 2024,
+        referenceMonth: 1,
+      }),
+    ).toEqual([]);
+  });
+
+  it('puts baselineScore only on the reference month, not on future plan months', () => {
+    const points = buildStorePlanLensPoints(fivePercentPlanResult, 1, {
+      baselineStore: baselineStore1,
+      referenceYear: 2024,
+      referenceMonth: 1,
+    });
+
+    expect(points.length).toBe(3);
+    expect(points[0]).toEqual({
+      index: 0,
+      label: '1/2024',
+      year: 2024,
+      month: 1,
+      storeScore: 70,
+      chainScore: 70,
+      baselineScore: 68,
+    });
+    expect(points[1].baselineScore).toBeNull();
+    expect(points[1].storeScore).toBe(72);
+    expect(points[1].chainScore).toBe(71);
+    expect(points[2].baselineScore).toBeNull();
+  });
+
+  it('uses actualByPeriod for source-backed months including after reference', () => {
+    const points = buildStorePlanLensPoints(fivePercentPlanResult, 1, {
+      baselineStore: baselineStore1,
+      referenceYear: 2024,
+      referenceMonth: 1,
+      actualByPeriod: {
+        '2024-1': 67,
+        '2024-2': 69,
+      },
+    });
+
+    expect(points[0].baselineScore).toBe(67);
+    expect(points[1].baselineScore).toBe(69);
+    expect(points[2].baselineScore).toBeNull();
+  });
+
+  it('allows null baseline when baseline store and series are missing', () => {
+    const points = buildStorePlanLensPoints(fivePercentPlanResult, 1, {
+      referenceYear: 2024,
+      referenceMonth: 1,
+    });
+    expect(points.length).toBeGreaterThan(0);
+    expect(points.every((p) => p.baselineScore === null)).toBeTrue();
+  });
+});
+
+describe('buildStorePlanActualChartPoints', () => {
+  const baselineStore1: StoreBaseline = {
+    store_id: 1,
+    weight: 0.5,
+    score: 68,
+  };
+
+  it('returns empty when plan is null', () => {
+    expect(buildStorePlanActualChartPoints(null, 1)).toEqual([]);
+  });
+
+  it('puts actual only on the reference month, not on future plan months', () => {
+    const points = buildStorePlanActualChartPoints(fivePercentPlanResult, 1, {
+      baselineStore: baselineStore1,
+      referenceYear: 2024,
+      referenceMonth: 1,
+    });
+
+    expect(points.length).toBe(3);
+    expect(points[0].actualScore).toBe(68);
+    expect(points[0].storePlanScore).toBe(70);
+    expect(points[0].chainScore).toBe(70);
+    expect(points[1].actualScore).toBeNull();
+    expect(points[1].storePlanScore).toBe(72);
+    expect(points[2].actualScore).toBeNull();
+  });
+
+  it('prepends reference month when projections start later', () => {
+    const plan = {
+      ...fivePercentPlanResult,
+      projections: [
+        {
+          store_id: 1,
+          months: [
+            { year: 2024, month: 2, score: 72 },
+            { year: 2024, month: 3, score: 74 },
+          ],
+        },
+      ],
+      chain_trajectory: [
+        { year: 2024, month: 2, score: 71 },
+        { year: 2024, month: 3, score: 74 },
+      ],
+    };
+
+    const points = buildStorePlanActualChartPoints(plan, 1, {
+      baselineStore: baselineStore1,
+      referenceYear: 2024,
+      referenceMonth: 1,
+    });
+
+    expect(points[0]).toEqual(
+      jasmine.objectContaining({
+        year: 2024,
+        month: 1,
+        actualScore: 68,
+        storePlanScore: null,
+        chainScore: 70,
+      }),
+    );
+    expect(points[1].actualScore).toBeNull();
+    expect(points[1].storePlanScore).toBe(72);
+  });
+
+  it('uses actualByPeriod for source-backed months including after reference', () => {
+    const points = buildStorePlanActualChartPoints(fivePercentPlanResult, 1, {
+      baselineStore: baselineStore1,
+      referenceYear: 2024,
+      referenceMonth: 1,
+      actualByPeriod: {
+        '2024-1': 67,
+        '2024-2': 69,
+        '2024-3': 70.5,
+      },
+    });
+
+    expect(points[0].actualScore).toBe(67);
+    expect(points[1].actualScore).toBe(69);
+    expect(points[2].actualScore).toBe(70.5);
+    expect(points[0].storePlanScore).toBe(70);
+    expect(points[1].storePlanScore).toBe(72);
+  });
+});
+
 describe('buildStoreComboChartPoints (Chart #1)', () => {
   it('returns empty when plan is null', () => {
     expect(buildStoreComboChartPoints(null, 1)).toEqual([]);
@@ -331,58 +482,6 @@ describe('buildStoreGapChartModel (Gap to Target)', () => {
 
     expect(model!.relation).toBe('better');
     expect(model!.gap).toBeCloseTo(0.5);
-  });
-});
-
-describe('buildStoreImprovementPacePoints (Improvement Pace)', () => {
-  it('returns empty when plan is null', () => {
-    expect(buildStoreImprovementPacePoints(null, 1)).toEqual([]);
-  });
-
-  it('maps monthlyChange series for the store', () => {
-    const plan = {
-      ...fivePercentPlanResult,
-      monthly_change: { '1': { '1': 1.0, '2': 2.0 } },
-    };
-    const points = buildStoreImprovementPacePoints(plan, 1);
-
-    expect(points.map((p) => p.monthlyChange)).toEqual([1, 2, null]);
-    expect(points[0].label).toBe('1/2024');
-    expect(sumStoreMonthlyChange(points)).toBe(3);
-  });
-
-  it('returns empty for unknown store', () => {
-    expect(buildStoreImprovementPacePoints(fivePercentPlanResult, 999)).toEqual([]);
-  });
-});
-
-describe('buildStoreMonthlyCapPoints (Monthly change vs Cap)', () => {
-  it('returns empty when plan is null or cap is invalid', () => {
-    expect(buildStoreMonthlyCapPoints(null, 1, 4)).toEqual([]);
-    expect(buildStoreMonthlyCapPoints(fivePercentPlanResult, 1, null)).toEqual([]);
-    expect(buildStoreMonthlyCapPoints(fivePercentPlanResult, 1, 0)).toEqual([]);
-  });
-
-  it('flags months at or above the monthly cap', () => {
-    const plan = {
-      ...fivePercentPlanResult,
-      monthly_change: { '1': { '1': 1.0, '2': 4.0 } },
-    };
-    const points = buildStoreMonthlyCapPoints(plan, 1, 4);
-
-    expect(points.map((p) => p.monthlyChange)).toEqual([1, 4, null]);
-    expect(points.map((p) => p.hitCap)).toEqual([false, true, false]);
-    expect(points[0].monthlyCap).toBe(4);
-    expect(countStoreMonthsAtCap(points)).toBe(1);
-  });
-
-  it('treats near-cap floating values as hit', () => {
-    const plan = {
-      ...fivePercentPlanResult,
-      monthly_change: { '1': { '1': 3.9999999 } },
-    };
-    const points = buildStoreMonthlyCapPoints(plan, 1, 4);
-    expect(points[0].hitCap).toBe(true);
   });
 });
 
@@ -471,5 +570,215 @@ describe('buildStoreContributionWeightModel (Contribution Weight)', () => {
 
   it('returns null for unknown store', () => {
     expect(buildStoreContributionWeightModel(baseline, 999)).toBeNull();
+  });
+});
+
+describe('buildChainDashboardTable', () => {
+  it('shows metric structure with empty estimates before a plan', () => {
+    const table = buildChainDashboardTable(null, {
+      referenceYear: 2024,
+      referenceMonth: 1,
+      nMonths: 2,
+      baselineByMetric: { five_percent: 70, tts: 6.2 },
+    });
+
+    expect(table.periods).toEqual([
+      { year: 2024, month: 1 },
+      { year: 2024, month: 2 },
+      { year: 2024, month: 3 },
+    ]);
+    expect(table.blocks.map((block) => block.metric.id)).toEqual(['five_percent', 'tts']);
+    expect(table.blocks[0].estimate).toEqual([null, null, null]);
+    expect(table.blocks[0].actual).toEqual([70, null, null]);
+    expect(table.blocks[1].actual).toEqual([6.2, null, null]);
+  });
+
+  it('fills estimate from chain_trajectory when plan exists', () => {
+    const table = buildChainDashboardTable(
+      {
+        reference_year: 2024,
+        reference_month: 1,
+        n_months: 1,
+        metrics: {
+          five_percent: {
+            ...fivePercentPlanResult,
+            chain_trajectory: [
+              { year: 2024, month: 1, score: 70 },
+              { year: 2024, month: 2, score: 71 },
+            ],
+            projections: [
+              {
+                store_id: 1,
+                months: [
+                  { year: 2024, month: 1, score: 68 },
+                  { year: 2024, month: 2, score: 72 },
+                ],
+              },
+            ],
+          },
+        },
+      },
+      {
+        referenceYear: 2024,
+        referenceMonth: 1,
+        nMonths: 1,
+        baselineByMetric: { five_percent: 70 },
+      },
+    );
+
+    expect(table.blocks[0].estimate).toEqual([70, 71]);
+    expect(table.blocks[0].actual).toEqual([70, null]);
+    expect(table.blocks[1].estimate).toEqual([null, null]);
+  });
+  it('fills actual from multi-month source series when provided', () => {
+    const table = buildChainDashboardTable(null, {
+      referenceYear: 2025,
+      referenceMonth: 6,
+      nMonths: 2,
+      baselineByMetric: { five_percent: 70 },
+      actualByMetricPeriod: {
+        five_percent: {
+          '2025-6': 70,
+          '2025-7': 71.2,
+        },
+      },
+    });
+
+    expect(table.blocks[0].actual).toEqual([70, 71.2, null]);
+  });
+});
+
+describe('buildStoreDashboardTable', () => {
+  it('shows metric structure with empty estimates before a plan', () => {
+    const table = buildStoreDashboardTable(null, 108, {
+      referenceYear: 2024,
+      referenceMonth: 1,
+      nMonths: 2,
+      baselineByMetric: { five_percent: 68 },
+    });
+
+    expect(table.periods).toEqual([
+      { year: 2024, month: 1 },
+      { year: 2024, month: 2 },
+      { year: 2024, month: 3 },
+    ]);
+    expect(table.blocks.map((block) => block.metric.id)).toEqual(['five_percent', 'tts']);
+    expect(table.blocks[0].estimate).toEqual([null, null, null]);
+    expect(table.blocks[0].actual).toEqual([68, null, null]);
+    expect(table.blocks[1].estimate).toEqual([null, null, null]);
+  });
+
+  it('fills estimate from store projections for the selected store', () => {
+    const table = buildStoreDashboardTable(
+      {
+        reference_year: 2024,
+        reference_month: 1,
+        n_months: 1,
+        metrics: {
+          five_percent: {
+            ...fivePercentPlanResult,
+            projections: [
+              {
+                store_id: 108,
+                months: [
+                  { year: 2024, month: 1, score: 68 },
+                  { year: 2024, month: 2, score: 72 },
+                ],
+              },
+              {
+                store_id: 99,
+                months: [
+                  { year: 2024, month: 1, score: 50 },
+                  { year: 2024, month: 2, score: 55 },
+                ],
+              },
+            ],
+          },
+        },
+      },
+      108,
+      {
+        referenceYear: 2024,
+        referenceMonth: 1,
+        nMonths: 1,
+        baselineByMetric: { five_percent: 68 },
+      },
+    );
+
+    expect(table.blocks[0].estimate).toEqual([68, 72]);
+    expect(table.blocks[0].actual).toEqual([68, null]);
+    expect(table.blocks[1].estimate).toEqual([null, null]);
+  });
+
+  it('falls back to projection at reference when baseline for that metric is missing', () => {
+    const table = buildStoreDashboardTable(
+      {
+        reference_year: 2024,
+        reference_month: 1,
+        n_months: 1,
+        metrics: {
+          tts: {
+            ...ttsPlanResult,
+            projections: [
+              {
+                store_id: 1,
+                months: [
+                  { year: 2024, month: 1, score: 6.0 },
+                  { year: 2024, month: 2, score: 5.5 },
+                ],
+              },
+            ],
+          },
+        },
+      },
+      1,
+      {
+        referenceYear: 2024,
+        referenceMonth: 1,
+        nMonths: 1,
+        baselineByMetric: {},
+      },
+    );
+
+    const ttsBlock = table.blocks.find((block) => block.metric.id === 'tts')!;
+    expect(ttsBlock.estimate).toEqual([6.0, 5.5]);
+    expect(ttsBlock.actual).toEqual([6.0, null]);
+  });
+
+  it('fills store actual from multi-month source series when provided', () => {
+    const table = buildStoreDashboardTable(null, 108, {
+      referenceYear: 2025,
+      referenceMonth: 6,
+      nMonths: 2,
+      baselineByMetric: { five_percent: 68 },
+      actualByMetricPeriod: {
+        five_percent: {
+          '2025-6': 68,
+          '2025-7': 69.5,
+        },
+      },
+    });
+
+    expect(table.blocks[0].actual).toEqual([68, 69.5, null]);
+  });
+});
+
+describe('filterDashboardPeriodsAvailableInSource', () => {
+  it('keeps only months listed in reference periods', () => {
+    const filtered = filterDashboardPeriodsAvailableInSource(
+      [
+        { year: 2025, month: 6 },
+        { year: 2025, month: 7 },
+        { year: 2025, month: 8 },
+      ],
+      {
+        years: [2025],
+        months_by_year: { '2025': [6, 7] },
+      },
+    );
+    expect(filtered).toEqual([
+      { year: 2025, month: 6 },
+      { year: 2025, month: 7 },
+    ]);
   });
 });

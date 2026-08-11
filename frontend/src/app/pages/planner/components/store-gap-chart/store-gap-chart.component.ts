@@ -1,6 +1,6 @@
 import { Component, Input } from '@angular/core';
 
-import { formatMetricValue } from '../../../../core/models/metric.config';
+import { chartPointTooltip, formatMetricValue } from '../../../../core/models/metric.config';
 import {
   BaselineResponse,
   buildStoreGapChartModel,
@@ -29,6 +29,7 @@ export class StoreGapChartComponent {
   @Input() baseline: BaselineResponse | null = null;
 
   readonly formatMetricValue = formatMetricValue;
+  readonly chartPointTooltip = chartPointTooltip;
 
   readonly layout: ChartLayout = {
     width: 520,

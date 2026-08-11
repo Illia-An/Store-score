@@ -12,6 +12,16 @@
     <div class="loading-center">
       <mat-spinner diameter="40"></mat-spinner>
     </div>
+  } @else if (session.showChainDashboard) {
+    <app-chain-dashboard
+      [multiMetricResult]="session.multiMetricResult"
+      [metricsOverview]="session.metricsOverview"
+      [actualByMetricPeriod]="session.dashboardChainActualByMetricPeriod"
+      [loadingActuals]="session.loadingDashboardActuals"
+      [referenceYear]="session.referenceForm.value.year"
+      [referenceMonth]="session.referenceForm.value.month"
+      [nMonths]="session.nMonthsForDashboard"
+    />
   } @else {
     <div class="layout">
       <aside class="left-column">
@@ -217,6 +227,23 @@
                   Exporting...
                 } @else {
                   Export Excel
+                }
+              </button>
+              <button
+                mat-stroked-button
+                color="primary"
+                type="button"
+                [disabled]="
+                  session.savingPlan ||
+                  !session.multiMetricResult ||
+                  !session.baseline
+                "
+                (click)="session.savePlanToDatabase()"
+              >
+                @if (session.savingPlan) {
+                  Saving...
+                } @else {
+                  Save to database
                 }
               </button>
             </div>

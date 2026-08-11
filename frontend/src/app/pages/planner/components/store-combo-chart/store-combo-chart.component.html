@@ -49,7 +49,11 @@
           [attr.y1]="targetY"
           [attr.x2]="layout.width - layout.padding.right"
           [attr.y2]="targetY"
-        />
+        >
+          <title>{{
+            chartPointTooltip('Target', 'Chain target', planResult!.target, m)
+          }}</title>
+        </line>
         <text
           class="target-label"
           [attr.x]="layout.width - layout.padding.right"
@@ -67,7 +71,9 @@
           [attr.y]="bar.y"
           [attr.width]="bar.width"
           [attr.height]="bar.height"
-        />
+        >
+          <title>{{ chartPointTooltip(bar.label, 'Chain', bar.value, m) }}</title>
+        </rect>
       }
 
       @for (bar of storeBars; track bar.label + '-store') {
@@ -77,7 +83,9 @@
           [attr.y]="bar.y"
           [attr.width]="bar.width"
           [attr.height]="bar.height"
-        />
+        >
+          <title>{{ chartPointTooltip(bar.label, 'Store', bar.value, m) }}</title>
+        </rect>
       }
 
       @if (changeLinePath) {
@@ -85,7 +93,11 @@
       }
 
       @for (marker of changeMarkers; track marker.x) {
-        <circle class="change-point" [attr.cx]="marker.x" [attr.cy]="marker.y" r="4" />
+        <circle class="change-point" [attr.cx]="marker.x" [attr.cy]="marker.y" r="4">
+          <title>{{
+            chartPointTooltip(marker.label, 'Monthly change', formatChangeValue(marker.value, m))
+          }}</title>
+        </circle>
       }
 
       @for (tick of xTicks; track tick.label) {

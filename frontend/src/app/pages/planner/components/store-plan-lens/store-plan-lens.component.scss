@@ -1,0 +1,127 @@
+.chart-wrap {
+  width: 100%;
+  max-width: 600px;
+  margin: 1rem 0 1.5rem;
+  padding: 1rem;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.chart-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.chart-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.chart-meta {
+  font-size: 0.8rem;
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 0.65rem;
+  font-size: 0.75rem;
+  color: rgba(0, 0, 0, 0.75);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+
+  i {
+    display: inline-block;
+    width: 14px;
+    height: 3px;
+    border-radius: 1px;
+  }
+
+  &.store i {
+    background: #2e7d32;
+  }
+
+  &.chain i {
+    background: #c62828;
+  }
+
+  &.baseline i {
+    background: #ef6c00;
+    height: 0;
+    border-top: 2px dashed #ef6c00;
+  }
+}
+
+.plan-lens-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.grid-line {
+  stroke: rgba(0, 0, 0, 0.08);
+  stroke-width: 1;
+}
+
+.baseline-line {
+  fill: none;
+  stroke: #ef6c00;
+  stroke-width: 1.75;
+  stroke-dasharray: 6 4;
+  stroke-linejoin: round;
+}
+
+.chain-line {
+  fill: none;
+  stroke: #c62828;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
+
+.store-line {
+  fill: none;
+  stroke: #2e7d32;
+  stroke-width: 2.35;
+  stroke-linejoin: round;
+}
+
+.baseline-point {
+  fill: #ef6c00;
+  stroke: #fff;
+  stroke-width: 1;
+}
+
+.chain-point {
+  fill: #c62828;
+  stroke: #fff;
+  stroke-width: 1;
+}
+
+.store-point {
+  fill: #2e7d32;
+  stroke: #fff;
+  stroke-width: 1;
+}
+
+.y-tick,
+.x-tick,
+.x-axis-label {
+  font-size: 10px;
+  fill: rgba(0, 0, 0, 0.65);
+}
+
+.empty-hint {
+  margin: 1rem 0;
+  font-size: 0.875rem;
+  color: rgba(0, 0, 0, 0.65);
+}

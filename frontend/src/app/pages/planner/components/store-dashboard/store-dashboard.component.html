@@ -1,0 +1,66 @@
+<mat-card class="panel dashboard-card">
+  <mat-card-header>
+    <mat-card-title>Dashboard</mat-card-title>
+    <mat-card-subtitle>
+      @if (storeId != null) {
+        Store {{ storeId }} · estimate vs actual by metric
+      } @else {
+        Store estimate vs actual by metric
+      }
+      @if (referenceMonth != null && referenceYear != null) {
+        · ref {{ referenceMonth }}/{{ referenceYear }}
+      }
+    </mat-card-subtitle>
+  </mat-card-header>
+  <mat-card-content>
+    @if (storeId == null) {
+      <p class="empty-hint">Select a store to see its dashboard.</p>
+    } @else {
+      @if (loadingActuals) {
+        <div class="loading-inline"><mat-spinner diameter="28"></mat-spinner></div>
+      }
+      @if (!hasPlanEstimates) {
+        <p class="empty-hint">
+          Metric structure is ready. Select a KPI in the toolbar, run the planner for the chain,
+          then return to <strong>All</strong> to fill estimate rows for this store. Actual fills for
+          source months that already exist.
+        </p>
+      }
+
+      @if (table.periods.length === 0) {
+        <p class="empty-hint">Waiting for reference period…</p>
+      } @else {
+        <div class="table-wrap">
+          <table class="dashboard-table">
+            <thead>
+              <tr>
+                <th class="metric-col">Metric</th>
+                <th class="series-col">Series</th>
+                @for (period of table.periods; track period.year + '-' + period.month) {
+                  <th class="value-col">{{ periodLabel(period) }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (block of table.blocks; track block.metric.id) {
+                <tr>
+                  <th class="metric-cell" [attr.rowspan]="2">{{ block.metric.label }}</th>
+                  <th class="series-cell">estimate</th>
+                  @for (value of block.estimate; track $index) {
+                    <td class="value-cell">{{ formatMetricValue(value, block.metric) }}</td>
+                  }
+                </tr>
+                <tr>
+                  <th class="series-cell">actual</th>
+                  @for (value of block.actual; track $index) {
+                    <td class="value-cell">{{ formatMetricValue(value, block.metric) }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </mat-card-content>
+</mat-card>

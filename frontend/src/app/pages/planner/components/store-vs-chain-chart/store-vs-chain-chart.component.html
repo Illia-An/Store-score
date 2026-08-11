@@ -37,7 +37,11 @@
           [attr.y1]="targetY"
           [attr.x2]="layout.width - layout.padding.right"
           [attr.y2]="targetY"
-        />
+        >
+          <title>{{
+            chartPointTooltip('Target', 'Chain target', planResult!.target, m)
+          }}</title>
+        </line>
         <text
           class="target-label"
           [attr.x]="layout.width - layout.padding.right"
@@ -53,13 +57,17 @@
 
       @for (plotted of plottedChain; track plotted.point.index) {
         @if (plotted.y != null) {
-          <circle class="chain-point" [attr.cx]="plotted.x" [attr.cy]="plotted.y" r="3.5" />
+          <circle class="chain-point" [attr.cx]="plotted.x" [attr.cy]="plotted.y" r="3.5">
+            <title>{{ chartPointTooltip(plotted.point.label, 'Chain', plotted.score, m) }}</title>
+          </circle>
         }
       }
 
       @for (plotted of plottedStore; track plotted.point.index) {
         @if (plotted.y != null) {
-          <circle class="store-point" [attr.cx]="plotted.x" [attr.cy]="plotted.y" r="4" />
+          <circle class="store-point" [attr.cx]="plotted.x" [attr.cy]="plotted.y" r="4">
+            <title>{{ chartPointTooltip(plotted.point.label, 'Store', plotted.score, m) }}</title>
+          </circle>
         }
       }
 

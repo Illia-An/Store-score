@@ -1,6 +1,6 @@
 import { Component, Input } from '@angular/core';
 
-import { formatMetricValue } from '../../../../core/models/metric.config';
+import { chartPointTooltip, formatMetricValue } from '../../../../core/models/metric.config';
 import {
   buildStoreTargetBandPoints,
   MetricPlanResult,
@@ -34,6 +34,7 @@ export class StoreTargetBandChartComponent {
   @Input() storeId: number | null = null;
 
   readonly formatMetricValue = formatMetricValue;
+  readonly chartPointTooltip = chartPointTooltip;
 
   readonly layout: ChartLayout = {
     width: 520,

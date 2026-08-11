@@ -1,10 +1,8 @@
 import { Component, Input } from '@angular/core';
-import { MatTableModule } from '@angular/material/table';
 
 import {
   directionBadgeClass,
   directionLabel,
-  formatChangeValue,
   formatMetricValue,
   getMetricConfig,
 } from '../../../../core/models/metric.config';
@@ -13,32 +11,24 @@ import {
   getStoreDetail,
   MetricPlanResult,
   metricConfigForPlan,
-  periodLabel,
   StoreBaseline,
   StoreDetail,
 } from '../../../../core/models/planning.models';
 import { StoreComboChartComponent } from '../store-combo-chart/store-combo-chart.component';
 import { StoreContributionWeightChartComponent } from '../store-contribution-weight-chart/store-contribution-weight-chart.component';
 import { StoreGapChartComponent } from '../store-gap-chart/store-gap-chart.component';
-import { StoreImprovementPaceChartComponent } from '../store-improvement-pace-chart/store-improvement-pace-chart.component';
-import { StoreMonthlyCapChartComponent } from '../store-monthly-cap-chart/store-monthly-cap-chart.component';
+import { StorePlanActualChartComponent } from '../store-plan-actual-chart/store-plan-actual-chart.component';
+import { StorePlanLensComponent } from '../store-plan-lens/store-plan-lens.component';
 import { StoreTargetBandChartComponent } from '../store-target-band-chart/store-target-band-chart.component';
 import { StoreVsChainChartComponent } from '../store-vs-chain-chart/store-vs-chain-chart.component';
-
-export interface StoreMonthRow {
-  period: string;
-  score: number;
-  change: number | null;
-}
 
 @Component({
   selector: 'app-store-detail',
   standalone: true,
   imports: [
-    MatTableModule,
+    StorePlanLensComponent,
+    StorePlanActualChartComponent,
     StoreGapChartComponent,
-    StoreImprovementPaceChartComponent,
-    StoreMonthlyCapChartComponent,
     StoreTargetBandChartComponent,
     StoreContributionWeightChartComponent,
     StoreVsChainChartComponent,
@@ -52,16 +42,12 @@ export class StoreDetailComponent {
   @Input() storeId: number | null = null;
   /** Full baseline response — weight/current taken for the selected store. */
   @Input() baseline: BaselineResponse | null = null;
-  /** Planner ``max_monthly_improve`` used for the Monthly change vs Cap chart. */
-  @Input() maxMonthlyImprove: number | null = null;
+  /** Source-backed actuals for plan-lens + plan vs actual (``year-month`` → score). */
+  @Input() actualByPeriod: Record<string, number> | null = null;
 
   readonly formatMetricValue = formatMetricValue;
-  readonly formatChangeValue = formatChangeValue;
   readonly directionLabel = directionLabel;
   readonly directionBadgeClass = directionBadgeClass;
-  readonly periodLabel = periodLabel;
-
-  readonly monthColumns = ['period', 'score', 'change'];
 
   get baselineStore(): StoreBaseline | null {
     if (this.storeId == null || !this.baseline?.stores?.length) {
@@ -79,18 +65,6 @@ export class StoreDetailComponent {
 
   get metric() {
     return this.planResult ? metricConfigForPlan(this.planResult) : null;
-  }
-
-  get monthRows(): StoreMonthRow[] {
-    const detail = this.detail;
-    if (!detail) {
-      return [];
-    }
-    return detail.months.map((month, index) => ({
-      period: periodLabel(month),
-      score: month.score,
-      change: detail.monthlyChanges[index] ?? null,
-    }));
   }
 
   get trajectoryStatus(): string {

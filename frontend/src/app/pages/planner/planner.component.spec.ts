@@ -172,10 +172,44 @@ describe('PlannerComponent', () => {
   describe('Test 1 — metric selector', () => {
     it('renders the KPI selector', () => {
       fixture.detectChanges();
+      session.setKpiView('five_percent');
+      fixture.detectChanges();
       const label = fixture.nativeElement.textContent as string;
       expect(label).toContain('Choose KPI');
       expect(fixture.debugElement.query(By.css('mat-select[formcontrolname="metricId"]'))).not.toBeNull();
     });
+  });
+
+  describe('Chain Dashboard landing', () => {
+    it('shows Dashboard by default with metric structure', fakeAsync(() => {
+      fixture.detectChanges();
+      tick();
+      fixture.detectChanges();
+
+      expect(session.kpiView).toBe('all');
+      expect(session.showChainDashboard).toBeTrue();
+      expect(fixture.debugElement.query(By.css('app-chain-dashboard'))).not.toBeNull();
+
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('Dashboard');
+      expect(text).toContain('5% Score');
+      expect(text).toContain('Time To Serve');
+      expect(text).toContain('estimate');
+      expect(text).toContain('actual');
+      expect(fixture.debugElement.query(By.css('mat-select[formcontrolname="metricId"]'))).toBeNull();
+    }));
+
+    it('switches to planner when KPI view is five_percent', fakeAsync(() => {
+      fixture.detectChanges();
+      tick();
+      session.setKpiView('five_percent');
+      fixture.detectChanges();
+
+      expect(session.showChainDashboard).toBeFalse();
+      expect(session.showChainPlanner).toBeTrue();
+      expect(fixture.debugElement.query(By.css('app-chain-dashboard'))).toBeNull();
+      expect(fixture.nativeElement.textContent).toContain('Planner parameters');
+    }));
   });
 
   describe('Test 2 — selecting TTS', () => {
@@ -227,6 +261,8 @@ describe('PlannerComponent', () => {
 
   describe('Test 6 — five_percent regression', () => {
     beforeEach(() => {
+      fixture.detectChanges();
+      session.setKpiView('five_percent');
       fixture.detectChanges();
     });
 
@@ -310,6 +346,18 @@ describe('PlannerComponent', () => {
       expect(text).toContain('Results — 5% Score');
       expect(text).toContain('Results — Time To Serve');
     });
+
+    it('fills Chain Dashboard estimate rows after plan when KPI is All', fakeAsync(() => {
+      tick();
+      session.runPlanner();
+      session.setKpiView('all');
+      fixture.detectChanges();
+
+      const text = fixture.nativeElement.textContent as string;
+      expect(fixture.debugElement.query(By.css('app-chain-dashboard'))).not.toBeNull();
+      expect(text).toContain('71.0 %');
+      expect(text).toContain('estimate');
+    }));
   });
 
   describe('Chain page / Store route', () => {
@@ -318,14 +366,19 @@ describe('PlannerComponent', () => {
       tick();
 
       expect(session.chainView).toBe('chain-overall-view');
+      expect(session.scopeKind).toBe('chain');
+      expect(session.kpiView).toBe('all');
       expect(session.availableStoreIds).toEqual([1, 2]);
       expect(session.selectedStoreId).toBe(1);
     }));
 
-    it('toolbar exposes Store link to /store', () => {
+    it('toolbar exposes Scope and KPI selectors', () => {
       fixture.detectChanges();
-      const storeLink = fixture.debugElement.query(By.css('a[routerLink="/store"]'));
-      expect(storeLink).not.toBeNull();
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('Scope');
+      expect(text).toContain('KPI');
+      expect(fixture.debugElement.query(By.css('.scope-select'))).not.toBeNull();
+      expect(fixture.debugElement.query(By.css('.kpi-select'))).not.toBeNull();
     });
 
     it('navigates to store page with plan state in session', fakeAsync(() => {
@@ -333,6 +386,7 @@ describe('PlannerComponent', () => {
       fixture.detectChanges();
       tick();
       session.baseline = fivePercentBaseline;
+      session.setKpiView('five_percent');
       session.runPlanner();
       tick();
 
@@ -345,15 +399,18 @@ describe('PlannerComponent', () => {
       expect(session.selectedStoreId).toBe(1);
     }));
 
-    it('resets plan and chain view on resetApp, then reselects store from baseline', fakeAsync(() => {
+    it('resets plan and views on resetApp, then reselects store from baseline', fakeAsync(() => {
       fixture.detectChanges();
       tick();
+      session.setKpiView('five_percent');
       session.runPlanner();
       session.setChainView('set-estimates');
       session.selectedStoreId = 2;
 
       session.resetApp();
       expect(session.chainView).toBe('chain-overall-view');
+      expect(session.kpiView).toBe('all');
+      expect(session.scopeKind).toBe('chain');
       expect(session.multiMetricResult).toBeNull();
 
       tick();
@@ -373,16 +430,17 @@ describe('PlannerComponent', () => {
     }));
   });
 
-  describe('TopToolbar chain view', () => {
-    it('defaults to Chain overall view label', () => {
+  describe('TopToolbar scope / KPI', () => {
+    it('defaults to All KPI view (Dashboard)', () => {
       fixture.detectChanges();
-      const text = fixture.nativeElement.textContent as string;
-      expect(text).toContain('Chain overall view');
+      expect(session.kpiView).toBe('all');
+      expect(fixture.nativeElement.textContent).toContain('Dashboard');
     });
 
-    it('switches to Set estimates placeholder', fakeAsync(() => {
+    it('switches to Set estimates placeholder from planner view', fakeAsync(() => {
       fixture.detectChanges();
       tick();
+      session.setKpiView('five_percent');
       session.setChainView('set-estimates');
       fixture.detectChanges();
 

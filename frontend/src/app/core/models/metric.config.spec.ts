@@ -1,4 +1,5 @@
 import {
+  chartPointTooltip,
   directionLabel,
   getMetricConfig,
   isTargetImprovingInDirection,
@@ -28,6 +29,20 @@ describe('metric.config', () => {
       expect(tts.label).toBe('Time To Serve');
       expect(tts.unit).toBe('min');
       expect(directionLabel(tts)).toBe('Lower is better');
+    });
+  });
+
+  describe('chartPointTooltip', () => {
+    it('formats period · series · metric value', () => {
+      expect(chartPointTooltip('1/2024', 'Store', 78.5, fivePercent)).toBe(
+        '1/2024 · Store · 78.5 %',
+      );
+    });
+
+    it('accepts a pre-formatted value string', () => {
+      expect(chartPointTooltip('Weight', 'This store', '0.43%')).toBe(
+        'Weight · This store · 0.43%',
+      );
     });
   });
 });

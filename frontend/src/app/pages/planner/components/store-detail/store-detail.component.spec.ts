@@ -32,14 +32,13 @@ describe('StoreDetailComponent', () => {
     fixture = TestBed.createComponent(StoreDetailComponent);
   });
 
-  it('renders five_percent store card with gap and monthly table', () => {
+  it('renders five_percent store card with remaining charts', () => {
     fixture.componentInstance.planResult = {
       ...fivePercentPlanResult,
       monthly_change: { '1': { '1': 1, '2': 4 } },
     };
     fixture.componentInstance.storeId = 1;
     fixture.componentInstance.baseline = fivePercentBaseline;
-    fixture.componentInstance.maxMonthlyImprove = 4;
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent as string;
@@ -49,21 +48,21 @@ describe('StoreDetailComponent', () => {
     expect(text).toContain('75.0 %');
     expect(text).toContain('7.0 % worse than chain target');
     expect(text).toContain('50.00%');
-    expect(text).toContain('Monthly trajectory');
-    expect(text).toContain('1/2024');
-    expect(text).toContain('2/2024');
+    expect(text).not.toContain('Monthly trajectory');
+    expect(text).not.toContain('Improvement Pace');
+    expect(text).not.toContain('Monthly change vs Cap');
     expect(text).toContain('Worse than chain target, but improving');
+    expect(text).toContain('plan vs chain vs baseline');
+    expect(fixture.debugElement.query(By.css('app-store-plan-lens'))).not.toBeNull();
+    expect(fixture.debugElement.query(By.css('svg.plan-lens-chart'))).not.toBeNull();
+    expect(text).toContain('plan vs actual vs chain');
+    expect(fixture.debugElement.query(By.css('app-store-plan-actual-chart'))).not.toBeNull();
+    expect(fixture.debugElement.query(By.css('svg.plan-actual-chart'))).not.toBeNull();
     expect(text).toContain('Gap to Target — Store 1');
     expect(fixture.debugElement.query(By.css('app-store-gap-chart'))).not.toBeNull();
     expect(fixture.debugElement.query(By.css('svg.gap-chart'))).not.toBeNull();
-    expect(text).toContain('Improvement Pace — Store 1');
-    expect(fixture.debugElement.query(By.css('app-store-improvement-pace-chart'))).not.toBeNull();
-    expect(fixture.debugElement.query(By.css('svg.pace-chart'))).not.toBeNull();
-    expect(text).toContain('Monthly change vs Cap — Store 1');
-    expect(text).toContain('1 month(s) at cap');
-    expect(fixture.debugElement.query(By.css('app-store-monthly-cap-chart'))).not.toBeNull();
-    expect(fixture.debugElement.query(By.css('svg.cap-chart'))).not.toBeNull();
-    expect(fixture.debugElement.queryAll(By.css('.change-bar.hit-cap')).length).toBe(1);
+    expect(fixture.debugElement.query(By.css('app-store-improvement-pace-chart'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('app-store-monthly-cap-chart'))).toBeNull();
     expect(text).toContain('Store vs Target Band — Store 1');
     expect(fixture.debugElement.query(By.css('app-store-target-band-chart'))).not.toBeNull();
     expect(fixture.debugElement.query(By.css('svg.band-chart'))).not.toBeNull();

@@ -7,12 +7,14 @@ import {
   Validators,
 } from '@angular/forms';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { catchError, finalize } from 'rxjs/operators';
+import { forkJoin, of } from 'rxjs';
+import { catchError, finalize, map } from 'rxjs/operators';
 
 import {
   DEFAULT_METRIC_ID,
   getMetricConfig,
   isTargetImprovingInDirection,
+  METRIC_CONFIG,
   MetricConfig,
   MetricId,
 } from '../models/metric.config';
@@ -21,8 +23,10 @@ import {
   BaselineResponse,
   buildMultiMetricPlanRequest,
   collectStoreIdsFromPlan,
+  dashboardPeriodKey,
   DEFAULT_SHARED_PARAMS,
   downloadPlanExport,
+  filterDashboardPeriodsAvailableInSource,
   MetricBaselineSummary,
   MetricPlanResult,
   mergeMultiMetricPlanResults,
@@ -30,6 +34,7 @@ import {
   MultiMetricPlanRequest,
   MultiMetricPlanResult,
   ReferencePeriods,
+  resolveDashboardPeriods,
 } from '../models/planning.models';
 import { PlanningApiService } from './planning-api.service';
 
@@ -39,6 +44,19 @@ export type ChainViewMode = 'chain-overall-view' | 'set-estimates';
 export const CHAIN_VIEW_OPTIONS: ReadonlyArray<{ value: ChainViewMode; label: string }> = [
   { value: 'set-estimates', label: 'Set estimates' },
   { value: 'chain-overall-view', label: 'Chain overall view' },
+];
+
+/** Scope axis: Chain vs one StoreID. */
+export type ScopeKind = 'chain' | 'store';
+
+/** KPI axis: All metrics (dashboard) or a single registered metric. */
+export type KpiViewSelection = 'all' | MetricId;
+
+export const KPI_VIEW_ALL: KpiViewSelection = 'all';
+
+export const KPI_VIEW_OPTIONS: ReadonlyArray<{ value: KpiViewSelection; label: string }> = [
+  { value: 'all', label: 'All' },
+  ...METRIC_CONFIG.map((metric) => ({ value: metric.id as KpiViewSelection, label: metric.label })),
 ];
 
 /**
@@ -62,12 +80,28 @@ export class PlannerSessionService {
   loadingBaseline = false;
   runningPlanner = false;
   exporting = false;
+  savingPlan = false;
   periods: ReferencePeriods | null = null;
   baseline: BaselineResponse | null = null;
   metricsOverview: MultiMetricBaselineResponse | null = null;
   multiMetricResult: MultiMetricPlanResult | null = null;
+  /**
+   * Chain Dashboard actuals: metricId → "year-month" → chain score.
+   * Filled for horizon months that exist in source reference-periods.
+   */
+  dashboardChainActualByMetricPeriod: Record<string, Record<string, number>> = {};
+  /**
+   * Store Dashboard actuals: metricId → "year-month" → storeId → score.
+   */
+  dashboardStoreActualByMetricPeriod: Record<string, Record<string, Record<number, number>>> = {};
+  loadingDashboardActuals = false;
+  private dashboardActualsRequestId = 0;
   selectedMetricId: MetricId = DEFAULT_METRIC_ID;
   chainView: ChainViewMode = 'chain-overall-view';
+  /** Scope axis — Chain landing vs Store deep-dive. */
+  scopeKind: ScopeKind = 'chain';
+  /** KPI axis — All (dashboard) or one metric (planner / store detail). */
+  kpiView: KpiViewSelection = KPI_VIEW_ALL;
   storeColumns = ['store_id', 'weight', 'score'];
   /** Multi-select used by chain heatmap filters. */
   selectedStoreIds: number[] = [];
@@ -115,6 +149,11 @@ export class PlannerSessionService {
       this.referenceForm.valueChanges.subscribe(() => {
         this.loadBaseline(true);
       });
+      this.plannerForm.controls.n_months.valueChanges.subscribe(() => {
+        if (this.kpiView === 'all') {
+          this.loadDashboardActuals();
+        }
+      });
     }
     if (!this.periodsLoadStarted) {
       this.loadReferencePeriods();
@@ -148,13 +187,33 @@ export class PlannerSessionService {
     return this.multiMetricResult?.metrics[this.selectedMetricId] ?? null;
   }
 
-  get maxMonthlyImprove(): number | null {
-    const value = this.plannerForm.controls.max_monthly_improve.value;
-    return value == null || Number.isNaN(Number(value)) ? null : Number(value);
-  }
-
   get hasPlannedMetrics(): boolean {
     return this.multiMetricResult != null && Object.keys(this.multiMetricResult.metrics).length > 0;
+  }
+
+  /** Chain + All → landing Dashboard. */
+  get showChainDashboard(): boolean {
+    return this.scopeKind === 'chain' && this.kpiView === 'all';
+  }
+
+  /** Chain + single KPI → existing planner configuration page. */
+  get showChainPlanner(): boolean {
+    return this.scopeKind === 'chain' && this.kpiView !== 'all';
+  }
+
+  /** Store + All → Store Dashboard (estimate/actual by metric for one store). */
+  get showStoreDashboard(): boolean {
+    return this.scopeKind === 'store' && this.kpiView === 'all';
+  }
+
+  /** Store + single KPI → existing store detail visuals. */
+  get showStoreDetail(): boolean {
+    return this.scopeKind === 'store' && this.kpiView !== 'all';
+  }
+
+  get nMonthsForDashboard(): number {
+    const value = this.plannerForm.controls.n_months.value;
+    return value == null || Number.isNaN(Number(value)) ? 6 : Number(value);
   }
 
   metricOverviewEntry(metricId: MetricId): MetricBaselineSummary | null {
@@ -169,7 +228,165 @@ export class PlannerSessionService {
     this.chainView = 'chain-overall-view';
   }
 
+  setScopeKind(kind: ScopeKind): void {
+    this.scopeKind = kind;
+    if (kind === 'store') {
+      this.ensureSelectedStoreId();
+    }
+    this.loadDashboardActuals();
+  }
+
+  setKpiView(view: KpiViewSelection): void {
+    this.kpiView = view;
+    if (view !== 'all') {
+      this.onMetricChange(view);
+    }
+    this.loadDashboardActuals();
+  }
+
+  /**
+   * Observed store scores for dashboards, keyed metric → period → score for
+   * the currently selected store (empty map when no store selected).
+   */
+  storeDashboardActualByMetricPeriod(
+    storeId: number | null = this.selectedStoreId,
+  ): Record<string, Record<string, number>> {
+    if (storeId == null) {
+      return {};
+    }
+    const out: Record<string, Record<string, number>> = {};
+    for (const [metricId, byPeriod] of Object.entries(this.dashboardStoreActualByMetricPeriod)) {
+      const series: Record<string, number> = {};
+      for (const [periodKey, byStore] of Object.entries(byPeriod)) {
+        const score = byStore[storeId];
+        if (score != null && Number.isFinite(score)) {
+          series[periodKey] = score;
+        }
+      }
+      if (Object.keys(series).length) {
+        out[metricId] = series;
+      }
+    }
+    return out;
+  }
+
+  /** Actual series for one store + one metric (plan vs actual chart). */
+  storeActualByPeriodForMetric(
+    storeId: number | null = this.selectedStoreId,
+    metricId: MetricId = this.selectedMetricId,
+  ): Record<string, number> {
+    return this.storeDashboardActualByMetricPeriod(storeId)[metricId] ?? {};
+  }
+
+  /** Load actuals for dashboard horizon ∩ available source months. */
+  loadDashboardActuals(): void {
+    const year = this.referenceForm.value.year;
+    const month = this.referenceForm.value.month;
+    if (year == null || month == null || !this.periods) {
+      return;
+    }
+
+    const horizon = resolveDashboardPeriods(
+      this.multiMetricResult,
+      year,
+      month,
+      this.nMonthsForDashboard,
+    );
+    const available = filterDashboardPeriodsAvailableInSource(horizon, this.periods);
+    if (!available.length) {
+      this.dashboardChainActualByMetricPeriod = {};
+      this.dashboardStoreActualByMetricPeriod = {};
+      return;
+    }
+
+    const requestId = ++this.dashboardActualsRequestId;
+    this.loadingDashboardActuals = true;
+
+    forkJoin(
+      available.map((period) =>
+        forkJoin({
+          chain: this.api.getAllMetricsBaseline(period.year, period.month).pipe(
+            catchError(() => of(null)),
+          ),
+          stores: forkJoin(
+            METRIC_CONFIG.map((metric) =>
+              this.api.getBaseline(period.year, period.month, metric.id).pipe(
+                map((baseline) => ({ metricId: metric.id, baseline })),
+                catchError(() => of({ metricId: metric.id, baseline: null })),
+              ),
+            ),
+          ),
+        }).pipe(map((bundle) => ({ period, ...bundle }))),
+      ),
+    )
+      .pipe(finalize(() => {
+        if (requestId === this.dashboardActualsRequestId) {
+          this.loadingDashboardActuals = false;
+        }
+      }))
+      .subscribe({
+        next: (rows) => {
+          if (requestId !== this.dashboardActualsRequestId) {
+            return;
+          }
+          const chain: Record<string, Record<string, number>> = {};
+          const stores: Record<string, Record<string, Record<number, number>>> = {};
+
+          for (const row of rows) {
+            const key = dashboardPeriodKey(row.period.year, row.period.month);
+            if (row.chain?.metrics) {
+              for (const [metricId, entry] of Object.entries(row.chain.metrics)) {
+                if (!Number.isFinite(entry.value)) {
+                  continue;
+                }
+                if (!chain[metricId]) {
+                  chain[metricId] = {};
+                }
+                chain[metricId][key] = entry.value;
+              }
+            }
+            for (const { metricId, baseline } of row.stores) {
+              if (!baseline?.stores?.length) {
+                continue;
+              }
+              if (!stores[metricId]) {
+                stores[metricId] = {};
+              }
+              if (!stores[metricId][key]) {
+                stores[metricId][key] = {};
+              }
+              for (const store of baseline.stores) {
+                if (Number.isFinite(store.score)) {
+                  stores[metricId][key][store.store_id] = store.score;
+                }
+              }
+              // Prefer store-level chain_score into chain map if overview failed.
+              if (Number.isFinite(baseline.chain_score)) {
+                if (!chain[metricId]) {
+                  chain[metricId] = {};
+                }
+                if (chain[metricId][key] == null) {
+                  chain[metricId][key] = baseline.chain_score;
+                }
+              }
+            }
+          }
+
+          this.dashboardChainActualByMetricPeriod = chain;
+          this.dashboardStoreActualByMetricPeriod = stores;
+        },
+        error: () => {
+          if (requestId !== this.dashboardActualsRequestId) {
+            return;
+          }
+          this.dashboardChainActualByMetricPeriod = {};
+          this.dashboardStoreActualByMetricPeriod = {};
+        },
+      });
+  }
+
   onMetricChange(metricId: MetricId): void {
+    this.kpiView = metricId;
     if (metricId === this.selectedMetricId) {
       return;
     }
@@ -265,6 +482,7 @@ export class PlannerSessionService {
           this.selectedStoreIds = baseline.stores.slice(0, 5).map((s) => s.store_id);
           this.ensureSelectedStoreId();
           this.refreshTargetValidators();
+          this.loadDashboardActuals();
         },
         error: (err: ApiError) => {
           this.baseline = null;
@@ -298,6 +516,7 @@ export class PlannerSessionService {
         next: (result) => {
           this.multiMetricResult = mergeMultiMetricPlanResults(this.multiMetricResult, result);
           this.ensureSelectedStoreId();
+          this.loadDashboardActuals();
           this.showMessage(`${this.selectedMetricConfig.label} planner completed`);
         },
         error: (err: ApiError) => this.showError(err.message),
@@ -324,15 +543,43 @@ export class PlannerSessionService {
       });
   }
 
+  savePlanToDatabase(): void {
+    const cached = this.multiMetricResult;
+    if (!cached || Object.keys(cached.metrics).length === 0) {
+      return;
+    }
+    this.savingPlan = true;
+    this.api
+      .saveMultiMetricPlan(cached)
+      .pipe(
+        catchError((err) => PlanningApiService.toError$(err)),
+        finalize(() => (this.savingPlan = false)),
+      )
+      .subscribe({
+        next: (result) => {
+          this.showMessage(
+            `Saved ${result.rows_written} rows ` +
+              `(${result.metric_types.join(', ')}, ${result.store_count} stores)`,
+          );
+        },
+        error: (err: ApiError) => this.showError(err.message),
+      });
+  }
+
   resetApp(): void {
     this.multiMetricResult = null;
     this.baseline = null;
     this.metricsOverview = null;
+    this.dashboardChainActualByMetricPeriod = {};
+    this.dashboardStoreActualByMetricPeriod = {};
+    this.dashboardActualsRequestId += 1;
     this.selectedMetricId = DEFAULT_METRIC_ID;
     this.chainView = 'chain-overall-view';
+    this.scopeKind = 'chain';
+    this.kpiView = KPI_VIEW_ALL;
     this.selectedStoreId = null;
     this.pendingStoreIdFromQuery = null;
-    this.metricForm.patchValue({ metricId: DEFAULT_METRIC_ID });
+    this.metricForm.patchValue({ metricId: DEFAULT_METRIC_ID }, { emitEvent: false });
     this.applyMetricDefaults(this.selectedMetricId);
     this.plannerForm.patchValue({
       n_months: 6,

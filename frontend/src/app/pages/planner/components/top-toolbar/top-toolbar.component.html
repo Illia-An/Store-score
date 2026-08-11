@@ -1,16 +1,30 @@
 <div class="toolbar">
-  <button mat-stroked-button type="button" [matMenuTriggerFor]="chainMenu" class="chain-view-btn">
-    {{ chainViewLabel }}
-  </button>
-  <mat-menu #chainMenu="matMenu">
-    @for (option of chainViewOptions; track option.value) {
-      <button mat-menu-item type="button" (click)="selectChainView(option.value)">
-        {{ option.label }}
-      </button>
-    }
-  </mat-menu>
+  <mat-form-field appearance="outline" class="nav-select scope-select" subscriptSizing="dynamic">
+    <mat-label>Scope</mat-label>
+    <mat-select
+      [ngModel]="scopeValue"
+      (ngModelChange)="onScopeChange(asScope($event))"
+      aria-label="Scope: Chain or Store"
+    >
+      <mat-option value="chain">Chain</mat-option>
+      @for (storeId of session.availableStoreIds; track storeId) {
+        <mat-option [value]="storeId">Store {{ storeId }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
 
-  <a mat-stroked-button routerLink="/store" routerLinkActive="active-link">Store</a>
+  <mat-form-field appearance="outline" class="nav-select kpi-select" subscriptSizing="dynamic">
+    <mat-label>KPI</mat-label>
+    <mat-select
+      [ngModel]="session.kpiView"
+      (ngModelChange)="onKpiViewChange(asKpiView($event))"
+      aria-label="KPI: All or single metric"
+    >
+      @for (option of kpiViewOptions; track option.value) {
+        <mat-option [value]="option.value">{{ option.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
 
   <button mat-button type="button" class="reset-btn" (click)="resetView()">Reset view</button>
   <button mat-button type="button" class="reset-app-btn" (click)="resetApp()">Reset</button>

@@ -1,0 +1,63 @@
+.dashboard-card {
+  width: 100%;
+}
+
+.table-wrap {
+  overflow: auto;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 8px;
+}
+
+.dashboard-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+
+  th,
+  td {
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    padding: 0.55rem 0.75rem;
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  thead th {
+    background: #fafafa;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .metric-col,
+  .metric-cell {
+    min-width: 7rem;
+    font-weight: 600;
+    background: #f7f7f7;
+  }
+
+  .series-col,
+  .series-cell {
+    min-width: 5.5rem;
+    font-weight: 500;
+    color: rgba(0, 0, 0, 0.7);
+    text-transform: lowercase;
+  }
+
+  .value-col,
+  .value-cell {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+
+.empty-hint {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.loading-inline {
+  display: flex;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}

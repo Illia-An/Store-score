@@ -51,20 +51,6 @@
     [baseline]="baseline"
     [actualByPeriod]="actualByPeriod"
   />
-
-  <app-store-gap-chart
-    [planResult]="planResult"
-    [storeId]="storeId"
-    [baseline]="baseline"
-  />
-
-  <app-store-target-band-chart [planResult]="planResult" [storeId]="storeId" />
-
-  <app-store-contribution-weight-chart [baseline]="baseline" [storeId]="storeId" />
-
-  <app-store-vs-chain-chart [planResult]="planResult" [storeId]="storeId" />
-
-  <app-store-combo-chart [planResult]="planResult" [storeId]="storeId" />
 } @else {
   <p class="empty-hint">No detail available for this store.</p>
 }

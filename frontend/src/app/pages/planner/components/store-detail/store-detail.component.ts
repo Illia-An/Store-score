@@ -14,26 +14,13 @@ import {
   StoreBaseline,
   StoreDetail,
 } from '../../../../core/models/planning.models';
-import { StoreComboChartComponent } from '../store-combo-chart/store-combo-chart.component';
-import { StoreContributionWeightChartComponent } from '../store-contribution-weight-chart/store-contribution-weight-chart.component';
-import { StoreGapChartComponent } from '../store-gap-chart/store-gap-chart.component';
 import { StorePlanActualChartComponent } from '../store-plan-actual-chart/store-plan-actual-chart.component';
 import { StorePlanLensComponent } from '../store-plan-lens/store-plan-lens.component';
-import { StoreTargetBandChartComponent } from '../store-target-band-chart/store-target-band-chart.component';
-import { StoreVsChainChartComponent } from '../store-vs-chain-chart/store-vs-chain-chart.component';
 
 @Component({
   selector: 'app-store-detail',
   standalone: true,
-  imports: [
-    StorePlanLensComponent,
-    StorePlanActualChartComponent,
-    StoreGapChartComponent,
-    StoreTargetBandChartComponent,
-    StoreContributionWeightChartComponent,
-    StoreVsChainChartComponent,
-    StoreComboChartComponent,
-  ],
+  imports: [StorePlanLensComponent, StorePlanActualChartComponent],
   templateUrl: './store-detail.component.html',
   styleUrl: './store-detail.component.scss',
 })

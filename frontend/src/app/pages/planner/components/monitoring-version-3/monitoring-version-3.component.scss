@@ -1,0 +1,330 @@
+.monitoring-card {
+  margin-top: 0;
+  margin-bottom: 1.5rem;
+}
+
+.version-3 {
+  border: 1px dashed rgba(46, 125, 50, 0.45);
+}
+
+.loading-inline {
+  display: flex;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.empty-hint {
+  color: var(--mat-sys-on-surface-variant, #666);
+  margin: 0.5rem 0;
+}
+
+.trend-window {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin: 0 0 0.25rem;
+}
+
+.trend-window-input {
+  width: 4.2rem;
+  padding: 0.15rem 0.3rem;
+  font: inherit;
+  font-weight: 500;
+}
+
+.metric-block + .metric-block {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.metric-title {
+  margin: 0 0 1rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.lens {
+  margin-bottom: 1.25rem;
+}
+
+.lens-title {
+  margin: 0 0 0.2rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.lens-caption {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.9rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.72rem;
+  color: rgba(0, 0, 0, 0.7);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.legend-btn {
+  border: 1px solid transparent;
+  background: none;
+  padding: 0.15rem 0.35rem;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.legend-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.legend-btn.selected,
+.store-chip.selected,
+.clickable-row.selected {
+  outline: 2px solid #1565c0;
+  outline-offset: 1px;
+}
+
+.legend-item i {
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.mark-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 1px #fff;
+}
+
+.mark-violin {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+.mark-dash {
+  width: 14px;
+  height: 0;
+  border-top: 2px dashed currentColor;
+}
+
+.mark-fill {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.diagram-chart,
+.mix-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.mix-segment {
+  cursor: pointer;
+}
+
+.mix-segment.selected {
+  stroke: #212121;
+  stroke-width: 2;
+}
+
+.lens-body {
+  margin: 0.65rem 0 0.35rem;
+  font-weight: 600;
+}
+
+.signal-store-panel {
+  margin-top: 0.6rem;
+}
+
+.store-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.store-chip {
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  background: #fff;
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.4rem;
+  font-size: 0.8rem;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.monitoring-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.monitoring-table th,
+.monitoring-table td {
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.plan-actual-table th,
+.plan-actual-table td {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.plan-actual-table th:first-child,
+.plan-actual-table td:first-child {
+  text-align: left;
+}
+
+.plan-actual-table .as-of-col {
+  font-weight: 600;
+}
+
+.draft-input {
+  width: 5.8rem;
+  padding: 0.15rem 0.3rem;
+  font: inherit;
+  text-align: right;
+}
+
+.what-if {
+  margin-top: 0.75rem;
+}
+
+.what-if-table th,
+.what-if-table td {
+  text-align: right;
+}
+
+.what-if-table th:first-child,
+.what-if-table td:first-child {
+  text-align: left;
+}
+
+.sort-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  color: inherit;
+}
+
+.clickable-row {
+  cursor: pointer;
+}
+
+.clickable-row:hover {
+  background: rgba(21, 101, 192, 0.06);
+}
+
+.signal-badge {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+
+.signal-ahead {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+
+.signal-behind {
+  background: #ffebee;
+  color: #c62828;
+}
+
+.signal-outside {
+  background: #fff3e0;
+  color: #e65100;
+}
+
+.signal-insufficient {
+  background: #eceff1;
+  color: #546e7a;
+}
+
+.signal-on-plan {
+  background: #e3f2fd;
+  color: #1565c0;
+}
+
+.lens-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
+  color: #546e7a;
+  background: #eceff1;
+  padding: 0.4rem 0.6rem;
+  border-radius: 4px;
+}
+
+.violin-dot {
+  fill: #1565c0;
+  fill-opacity: 0.55;
+  pointer-events: none;
+}
+
+.store-point {
+  cursor: pointer;
+  stroke: #fff;
+  stroke-width: 1;
+}
+
+.axis-tick,
+.axis-label {
+  font-size: 10px;
+  fill: rgba(0, 0, 0, 0.65);
+}
+
+.guide-line {
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.guide-zero {
+  stroke: rgba(0, 0, 0, 0.4);
+}
+
+.guide-low,
+.guide-high {
+  stroke: #e65100;
+}
+
+.guide-mean {
+  stroke: #6a1b9a;
+}

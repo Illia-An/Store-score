@@ -38,6 +38,9 @@ export class MonitoringPlanActualLensComponent {
   /** metricId → "year-month" → storeId → score */
   @Input() storeActualByMetricPeriod: Record<string, Record<string, Record<number, number>>> | null =
     null;
+  /** When set, shows this store instead of the ranking picker default. */
+  @Input() storeId: number | null = null;
+  @Input() hidePicker = false;
 
   readonly formatMetricValue = formatMetricValue;
   readonly layout: ChartLayout = {
@@ -60,6 +63,9 @@ export class MonitoringPlanActualLensComponent {
   }
 
   get activeStoreId(): number | null {
+    if (this.storeId != null) {
+      return this.storeId;
+    }
     const options = this.storeOptions;
     if (
       this.selectedStoreId != null &&

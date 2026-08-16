@@ -71,6 +71,15 @@ describe('MonitoringPlanActualLensComponent', () => {
     expect(fixture.componentInstance.activeStoreId).toBe(1);
   });
 
+  it('uses storeId input and hides the picker', () => {
+    fixture.componentInstance.storeId = 2;
+    fixture.componentInstance.hidePicker = true;
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activeStoreId).toBe(2);
+    expect(fixture.nativeElement.querySelector('select')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Store 2');
+  });
+
   it('switches store from the picker', () => {
     const select = fixture.nativeElement.querySelector('select') as HTMLSelectElement;
     select.value = '2';

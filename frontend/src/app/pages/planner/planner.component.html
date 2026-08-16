@@ -13,6 +13,15 @@
       <mat-spinner diameter="40"></mat-spinner>
     </div>
   } @else if (session.showChainDashboard) {
+    <app-monitoring-version-3
+      [insights]="session.monitoringInsights"
+      [loading]="session.loadingMonitoring"
+      [hasPlan]="session.hasPlannedMetrics"
+      [multiMetricResult]="session.multiMetricResult"
+      [storeActualByMetricPeriod]="session.dashboardStoreActualByMetricPeriod"
+      [trendWindow]="session.monitoringTrendWindow"
+      (trendWindowChange)="session.setMonitoringTrendWindow($event)"
+    />
     <app-chain-dashboard
       [multiMetricResult]="session.multiMetricResult"
       [metricsOverview]="session.metricsOverview"

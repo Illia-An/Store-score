@@ -36,7 +36,11 @@ import {
   ReferencePeriods,
   resolveDashboardPeriods,
 } from '../models/planning.models';
-import { MonitoringInsightsResponse } from '../models/monitoring.models';
+import {
+  clampMonitoringTrendWindow,
+  DEFAULT_MONITORING_TREND_WINDOW,
+  MonitoringInsightsResponse,
+} from '../models/monitoring.models';
 import { MonitoringApiService } from './monitoring-api.service';
 import { PlanningApiService } from './planning-api.service';
 
@@ -90,6 +94,7 @@ export class PlannerSessionService {
   multiMetricResult: MultiMetricPlanResult | null = null;
   monitoringInsights: MonitoringInsightsResponse | null = null;
   loadingMonitoring = false;
+  monitoringTrendWindow = DEFAULT_MONITORING_TREND_WINDOW;
   private monitoringRequestId = 0;
   /**
    * Chain Dashboard actuals: metricId → "year-month" → chain score.
@@ -585,7 +590,7 @@ export class PlannerSessionService {
     const requestId = ++this.monitoringRequestId;
     this.loadingMonitoring = true;
     this.monitoringApi
-      .evaluateInsights(cached)
+      .evaluateInsights(cached, { params: { trend_window: this.monitoringTrendWindow } })
       .pipe(
         catchError((err) => MonitoringApiService.toError$(err)),
         finalize(() => {
@@ -611,10 +616,21 @@ export class PlannerSessionService {
       });
   }
 
+  /** Clamp 1–24 and reload insights so signal mix uses the new trend window. */
+  setMonitoringTrendWindow(value: number): void {
+    const next = clampMonitoringTrendWindow(value);
+    if (next === this.monitoringTrendWindow) {
+      return;
+    }
+    this.monitoringTrendWindow = next;
+    this.loadMonitoringInsights();
+  }
+
   resetApp(): void {
     this.multiMetricResult = null;
     this.monitoringInsights = null;
     this.monitoringRequestId += 1;
+    this.monitoringTrendWindow = DEFAULT_MONITORING_TREND_WINDOW;
     this.baseline = null;
     this.metricsOverview = null;
     this.dashboardChainActualByMetricPeriod = {};

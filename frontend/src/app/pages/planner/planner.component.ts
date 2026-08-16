@@ -24,6 +24,7 @@ import { PlannerSessionService } from '../../core/services/planner-session.servi
 import { ChainDashboardComponent } from './components/chain-dashboard/chain-dashboard.component';
 import { MonitoringLensPreviewComponent } from './components/monitoring-lens-preview/monitoring-lens-preview.component';
 import { MonitoringSummaryComponent } from './components/monitoring-summary/monitoring-summary.component';
+import { MonitoringVersion3Component } from './components/monitoring-version-3/monitoring-version-3.component';
 import { PlannerVisualizationComponent } from './components/planner-visualization/planner-visualization.component';
 import { TopToolbarComponent } from './components/top-toolbar/top-toolbar.component';
 
@@ -45,6 +46,7 @@ import { TopToolbarComponent } from './components/top-toolbar/top-toolbar.compon
     ChainDashboardComponent,
     MonitoringSummaryComponent,
     MonitoringLensPreviewComponent,
+    MonitoringVersion3Component,
     PlannerVisualizationComponent,
   ],
   templateUrl: './planner.component.html',

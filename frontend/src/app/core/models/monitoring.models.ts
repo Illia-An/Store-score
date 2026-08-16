@@ -1,4 +1,10 @@
-import { buildStorePlanActualChartPoints, MetricPlanResult, MultiMetricPlanResult } from './planning.models';
+import { MetricDirection } from './metric.config';
+import {
+  buildStorePlanActualChartPoints,
+  MetricPlanResult,
+  MultiMetricPlanResult,
+  scoreForProjectionPeriod,
+} from './planning.models';
 
 export type MonitoringSignal =
   | 'on_plan'
@@ -12,6 +18,21 @@ export interface MonitoringParams {
   band_k?: number;
   band_history_months?: number;
   rank_limit?: number;
+}
+
+export const DEFAULT_MONITORING_TREND_WINDOW = 3;
+export const MONITORING_TREND_WINDOW_MIN = 1;
+export const MONITORING_TREND_WINDOW_MAX = 24;
+
+/** Clamp UI / request trend_window to API bounds 1–24. */
+export function clampMonitoringTrendWindow(value: number): number {
+  if (!Number.isFinite(value)) {
+    return DEFAULT_MONITORING_TREND_WINDOW;
+  }
+  return Math.min(
+    MONITORING_TREND_WINDOW_MAX,
+    Math.max(MONITORING_TREND_WINDOW_MIN, Math.round(value)),
+  );
 }
 
 export interface MonitoringMetricRequestPayload {
@@ -221,6 +242,11 @@ export function buildMonitoringScatterPoints(stores: StoreMonitoringRow[]): Moni
     }));
 }
 
+/** Scatter / violin share this subset — Y=0 would be misleading without merit. */
+export function buildMonitoringMeritScatterPoints(stores: StoreMonitoringRow[]): MonitoringScatterPoint[] {
+  return buildMonitoringScatterPoints(stores).filter((point) => point.merit != null);
+}
+
 export function buildMonitoringDeviationBars(
   stores: StoreMonitoringRow[],
   storeIds: number[],
@@ -269,6 +295,13 @@ export function buildMonitoringSignalMix(stores: StoreMonitoringRow[]): Monitori
     label: monitoringSignalLabel(signal),
     fill: monitoringSignalFill(signal),
   }));
+}
+
+export function storesWithSignal(
+  stores: StoreMonitoringRow[],
+  signal: MonitoringSignal,
+): StoreMonitoringRow[] {
+  return stores.filter((row) => row.signal === signal);
 }
 
 export interface MonitoringHistogramBin {
@@ -496,4 +529,475 @@ export function buildMonitoringPlanActualGapModel(
     actualAtAsOf: asOf?.actual ?? row?.latest?.actual ?? null,
     deviation: row?.latest?.deviation ?? null,
   };
+}
+
+/** Signed deviation from plan (positive = better than planned). Mirrors backend. */
+export function directionAwareDeviation(
+  actual: number | null | undefined,
+  planned: number | null | undefined,
+  direction: MetricDirection,
+): number | null {
+  if (actual == null || planned == null || !Number.isFinite(actual) || !Number.isFinite(planned)) {
+    return null;
+  }
+  if (direction === 'higher_is_better') {
+    return actual - planned;
+  }
+  return planned - actual;
+}
+
+export interface MonitoringStoreMonthColumn {
+  label: string;
+  year: number;
+  month: number;
+  isAsOf: boolean;
+}
+
+/** One selected store: plan estimate vs actual vs direction-aware difference. */
+export interface MonitoringStorePlanActualTable {
+  storeId: number;
+  columns: MonitoringStoreMonthColumn[];
+  estimate: Array<number | null>;
+  actual: Array<number | null>;
+  difference: Array<number | null>;
+}
+
+/**
+ * Read-only table under Plan vs actual. Months and as-of values match the gap chart.
+ * Does not mutate plan projections.
+ */
+export function buildStorePlanActualDifferenceTable(
+  plan: MetricPlanResult | null,
+  storeId: number,
+  insights: MonitoringInsightsResponse | null,
+  metricId: string,
+  actualByPeriod: Record<string, number> | null = null,
+): MonitoringStorePlanActualTable | null {
+  const model = buildMonitoringPlanActualGapModel(plan, storeId, insights, metricId, actualByPeriod);
+  if (!model) {
+    return null;
+  }
+  const direction = plan?.direction ?? 'higher_is_better';
+  return {
+    storeId: model.storeId,
+    columns: model.points.map((point) => ({
+      label: point.label,
+      year: point.year,
+      month: point.month,
+      isAsOf: point.isAsOf,
+    })),
+    estimate: model.points.map((point) => point.planned),
+    actual: model.points.map((point) => point.actual),
+    difference: model.points.map((point) =>
+      directionAwareDeviation(point.actual, point.planned, direction),
+    ),
+  };
+}
+
+/** Last column with a numeric estimate (the plan-horizon end month). */
+export function lastEstimateIndex(table: MonitoringStorePlanActualTable): number {
+  for (let index = table.estimate.length - 1; index >= 0; index--) {
+    if (table.estimate[index] != null && Number.isFinite(table.estimate[index])) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+/** Overlay a sandbox last-month estimate without mutating the source table. */
+export function applyDraftLastMonthToTable(
+  table: MonitoringStorePlanActualTable,
+  draftLast: number | null | undefined,
+  direction: MetricDirection,
+): MonitoringStorePlanActualTable {
+  const lastIndex = lastEstimateIndex(table);
+  if (lastIndex < 0 || draftLast == null || !Number.isFinite(draftLast)) {
+    return table;
+  }
+  const estimate = [...table.estimate];
+  estimate[lastIndex] = draftLast;
+  const difference = [...table.difference];
+  difference[lastIndex] = directionAwareDeviation(table.actual[lastIndex], draftLast, direction);
+  return { ...table, estimate, difference };
+}
+
+export interface MetricBoundKnobs {
+  floor: number;
+  ceiling: number;
+  maxMonthlyImprove: number;
+}
+
+/** Clip a planned score to metric floor/ceiling and the ±monthly cap vs the previous month. */
+export function clipPlanScore(
+  score: number,
+  previous: number | null | undefined,
+  knobs: MetricBoundKnobs,
+): number {
+  let min = knobs.floor;
+  let max = knobs.ceiling;
+  if (previous != null && Number.isFinite(previous) && knobs.maxMonthlyImprove >= 0) {
+    min = Math.max(min, previous - knobs.maxMonthlyImprove);
+    max = Math.min(max, previous + knobs.maxMonthlyImprove);
+  }
+  if (min > max) {
+    return Math.min(Math.max(score, knobs.floor), knobs.ceiling);
+  }
+  return Math.min(Math.max(score, min), max);
+}
+
+/** Counterpart mix for even-split: behind ↔ performers. Never insufficient_history. */
+export function rebalanceCounterpartSignals(
+  signal: MonitoringSignal,
+  deviation: number | null = null,
+): MonitoringSignal[] {
+  if (signal === 'insufficient_history') {
+    return [];
+  }
+  if (signal === 'behind_plan') {
+    return ['ahead_of_plan', 'on_plan'];
+  }
+  if (signal === 'ahead_of_plan' || signal === 'on_plan') {
+    return ['behind_plan'];
+  }
+  if (deviation != null && deviation < 0) {
+    return ['ahead_of_plan', 'on_plan'];
+  }
+  return ['behind_plan'];
+}
+
+export interface StorePeriodScores {
+  last: number;
+  previous: number | null;
+}
+
+/** Last-month (and previous-month) plan scores keyed by store, from projections. */
+export function storeScoresAtPeriod(
+  plan: MetricPlanResult,
+  lastPeriod: { year: number; month: number },
+  previousPeriod: { year: number; month: number } | null,
+): Record<number, StorePeriodScores> {
+  const scores: Record<number, StorePeriodScores> = {};
+  const lastStub = { year: lastPeriod.year, month: lastPeriod.month, score: 0 };
+  const previousStub = previousPeriod
+    ? { year: previousPeriod.year, month: previousPeriod.month, score: 0 }
+    : null;
+  for (const projection of plan.projections) {
+    const last = scoreForProjectionPeriod(projection, lastStub);
+    if (last == null || !Number.isFinite(last)) {
+      continue;
+    }
+    const previous = previousStub ? scoreForProjectionPeriod(projection, previousStub) : null;
+    scores[projection.store_id] = {
+      last,
+      previous: previous != null && Number.isFinite(previous) ? previous : null,
+    };
+  }
+  return scores;
+}
+
+export interface WhatIfStorePreview {
+  storeId: number;
+  signal: MonitoringSignal;
+  original: number;
+  draft: number;
+  appliedDelta: number;
+}
+
+export interface WhatIfEvenSplitPreview {
+  selectedStoreId: number;
+  original: number;
+  draft: number;
+  rawDelta: number;
+  poolSignals: MonitoringSignal[];
+  pool: WhatIfStorePreview[];
+  distributed: number;
+  unplaced: number;
+}
+
+const WHAT_IF_EPS = 1e-9;
+
+/**
+ * Sandbox even-split: keep chain last-month total by offsetting the selected
+ * store's raw-score delta across the counterpart signal mix. Does not mutate plan.
+ */
+export function previewWhatIfEvenSplit(args: {
+  selectedStoreId: number;
+  selectedSignal: MonitoringSignal;
+  selectedDeviation: number | null;
+  proposedLast: number;
+  stores: StoreMonitoringRow[];
+  scores: Record<number, StorePeriodScores>;
+  knobs: MetricBoundKnobs;
+}): WhatIfEvenSplitPreview | null {
+  const selectedScores = args.scores[args.selectedStoreId];
+  if (!selectedScores) {
+    return null;
+  }
+
+  const draft = clipPlanScore(args.proposedLast, selectedScores.previous, args.knobs);
+  const original = selectedScores.last;
+  const rawDelta = draft - original;
+  const poolSignals = rebalanceCounterpartSignals(args.selectedSignal, args.selectedDeviation);
+  const poolRows = args.stores.filter(
+    (row) =>
+      row.store_id !== args.selectedStoreId &&
+      row.signal !== 'insufficient_history' &&
+      poolSignals.includes(row.signal) &&
+      args.scores[row.store_id] != null,
+  );
+
+  let remaining = -rawDelta;
+  const assigned = new Map<number, number>();
+  let open = [...poolRows];
+
+  for (let iter = 0; iter < 32 && open.length && Math.abs(remaining) > WHAT_IF_EPS; iter++) {
+    const share = remaining / open.length;
+    const nextOpen: StoreMonitoringRow[] = [];
+    for (const row of open) {
+      const series = args.scores[row.store_id];
+      const already = assigned.get(row.store_id) ?? 0;
+      const current = series.last + already;
+      const target = current + share;
+      const clipped = clipPlanScore(target, series.previous, args.knobs);
+      const step = clipped - current;
+      assigned.set(row.store_id, already + step);
+      remaining -= step;
+      if (Math.abs(clipped - target) <= WHAT_IF_EPS) {
+        nextOpen.push(row);
+      }
+    }
+    if (nextOpen.length === open.length) {
+      break;
+    }
+    open = nextOpen;
+  }
+
+  const pool: WhatIfStorePreview[] = poolRows.map((row) => {
+    const originalLast = args.scores[row.store_id].last;
+    const appliedDelta = assigned.get(row.store_id) ?? 0;
+    return {
+      storeId: row.store_id,
+      signal: row.signal,
+      original: originalLast,
+      draft: originalLast + appliedDelta,
+      appliedDelta,
+    };
+  });
+
+  return {
+    selectedStoreId: args.selectedStoreId,
+    original,
+    draft,
+    rawDelta,
+    poolSignals,
+    pool,
+    distributed: Math.abs(-rawDelta - remaining),
+    unplaced: Math.abs(remaining),
+  };
+}
+
+export interface MonitoringAxisRange {
+  min: number;
+  max: number;
+}
+
+export interface MonitoringViolinSample {
+  value: number;
+  density: number;
+}
+
+export interface MonitoringDeviationViolin {
+  values: number[];
+  bandwidth: number;
+  min: number;
+  max: number;
+  samples: MonitoringViolinSample[];
+  peakDensity: number;
+}
+
+/** Inclusive range used by the Deviation vs merit diagram (violin + store dots). */
+export function monitoringDeviationAxisRange(
+  deviations: number[],
+  band: BandStats | null,
+  padRatio = 0.08,
+): MonitoringAxisRange {
+  const anchors = [...deviations, 0];
+  if (band) {
+    anchors.push(band.low, band.mean, band.high);
+  }
+  return paddedNumericRange(anchors, padRatio);
+}
+
+export function paddedNumericRange(values: number[], padRatio = 0.08): MonitoringAxisRange {
+  if (!values.length) {
+    return { min: -1, max: 1 };
+  }
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const pad = max === min ? Math.abs(max) * 0.1 || 1 : (max - min) * padRatio;
+  return { min: min - pad, max: max + pad };
+}
+
+const SQRT_2PI = Math.sqrt(2 * Math.PI);
+
+function gaussianKernel(u: number): number {
+  return Math.exp(-0.5 * u * u) / SQRT_2PI;
+}
+
+function sampleStd(values: number[]): number {
+  const n = values.length;
+  if (n < 2) {
+    return 0;
+  }
+  const mean = values.reduce((sum, value) => sum + value, 0) / n;
+  const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / n;
+  return Math.sqrt(variance);
+}
+
+/** Silverman's rule of thumb; never zero so a single point still has a shape. */
+export function silvermanBandwidth(values: number[]): number {
+  const n = values.length;
+  if (n === 0) {
+    return 1;
+  }
+  const mean = values.reduce((sum, value) => sum + value, 0) / n;
+  const std = sampleStd(values);
+  const fallback = Math.max(Math.abs(mean) * 0.1, 0.25);
+  if (std === 0) {
+    return fallback;
+  }
+  return Math.max(1.06 * std * n ** -0.2, fallback * 0.25);
+}
+
+export function kdeDensityAt(x: number, values: number[], bandwidth: number): number {
+  if (!values.length || bandwidth <= 0) {
+    return 0;
+  }
+  let sum = 0;
+  for (const value of values) {
+    sum += gaussianKernel((x - value) / bandwidth);
+  }
+  return sum / (values.length * bandwidth);
+}
+
+/**
+ * Horizontal violin of latest deviation for stores that also have merit.
+ * Sampled on the same X axis as the combined Deviation vs merit diagram.
+ */
+export function buildDeviationViolin(
+  stores: StoreMonitoringRow[],
+  band: BandStats | null,
+  sampleCount = 80,
+): MonitoringDeviationViolin | null {
+  const points = buildMonitoringMeritScatterPoints(stores);
+  const values = points.map((point) => point.deviation);
+  if (!values.length || sampleCount < 2) {
+    return null;
+  }
+
+  const range = monitoringDeviationAxisRange(values, band);
+  const bandwidth = silvermanBandwidth(values);
+  const span = range.max - range.min || 1;
+  const samples: MonitoringViolinSample[] = [];
+  for (let index = 0; index < sampleCount; index++) {
+    const value = range.min + (index / (sampleCount - 1)) * span;
+    samples.push({ value, density: kdeDensityAt(value, values, bandwidth) });
+  }
+  const peakDensity = Math.max(...samples.map((sample) => sample.density), 0);
+  return {
+    values,
+    bandwidth,
+    min: range.min,
+    max: range.max,
+    samples,
+    peakDensity,
+  };
+}
+
+/** Closed violin / ribbon: top edge left→right, bottom edge right→left. */
+export function closedRibbonPath(points: Array<{ x: number; top: number; bottom: number }>): string {
+  if (points.length < 2) {
+    return '';
+  }
+  const top = points.map((point) => `${point.x},${point.top}`).join(' L ');
+  const bottom = [...points]
+    .reverse()
+    .map((point) => `${point.x},${point.bottom}`)
+    .join(' L ');
+  return `M ${top} L ${bottom} Z`;
+}
+
+export interface StackedDot {
+  index: number;
+  x: number;
+  y: number;
+}
+
+/**
+ * One-sided beeswarm: raw points keep their X and stack into a density hill.
+ * ``y`` is offset from a baseline (0 = on the axis), increasing away from it.
+ */
+export function stackDotHill(xs: number[], radius: number): StackedDot[] {
+  if (radius <= 0) {
+    return xs.map((x, index) => ({ index, x, y: 0 }));
+  }
+  const minDist = radius * 2;
+  const order = xs
+    .map((x, index) => ({ x, index }))
+    .sort((left, right) => left.x - right.x || left.index - right.index);
+  const placed: StackedDot[] = [];
+  for (const item of order) {
+    let y = 0;
+    while (
+      placed.some((dot) => {
+        const dx = dot.x - item.x;
+        const dy = dot.y - y;
+        return dx * dx + dy * dy < minDist * minDist - 1e-6;
+      })
+    ) {
+      y += minDist;
+    }
+    placed.push({ index: item.index, x: item.x, y });
+  }
+  return placed;
+}
+
+export interface DottedViolinInput {
+  x: number;
+  density: number;
+}
+
+/**
+ * Fill a violin outline with dots (no area path). Columns of dots follow KDE width.
+ */
+export function dottedViolinDots(
+  samples: DottedViolinInput[],
+  peakDensity: number,
+  centerY: number,
+  maxHalf: number,
+  gap: number,
+): Array<{ x: number; y: number }> {
+  if (peakDensity <= 0 || gap <= 0 || maxHalf <= 0) {
+    return [];
+  }
+  const dots: Array<{ x: number; y: number }> = [];
+  let lastX = Number.NEGATIVE_INFINITY;
+  for (const sample of samples) {
+    if (sample.x - lastX < gap * 0.85) {
+      continue;
+    }
+    const half = (sample.density / peakDensity) * maxHalf;
+    if (half < gap * 0.35) {
+      continue;
+    }
+    lastX = sample.x;
+    const steps = Math.max(2, Math.round((2 * half) / gap));
+    for (let step = 0; step <= steps; step++) {
+      dots.push({
+        x: sample.x,
+        y: centerY - half + (step / steps) * (2 * half),
+      });
+    }
+  }
+  return dots;
 }

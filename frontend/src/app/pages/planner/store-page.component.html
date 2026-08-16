@@ -10,6 +10,12 @@
         All metrics
       } @else {
         {{ session.selectedMetricConfig.label }}
+        <app-monitoring-store-badge
+          [insights]="session.monitoringInsights"
+          [metricId]="session.selectedMetricId"
+          [storeId]="session.selectedStoreId"
+          [hasPlan]="session.hasPlannedMetrics"
+        />
       }
     </div>
   </div>

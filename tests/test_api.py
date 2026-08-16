@@ -319,3 +319,66 @@ def test_baseline_all_metrics(client):
     assert payload["metrics"]["tts"]["unit"] == "min"
     assert payload["metrics"]["tts"]["direction"] == "lower_is_better"
     assert payload["metrics"]["tts"]["value"] == pytest.approx((6.0 + 5.0 + 3.5) / 3)
+
+
+def _monitoring_body_from_plan(client) -> dict:
+    plan = client.post(
+        "/api/v1/plans",
+        json={
+            "reference_year": 2024,
+            "reference_month": 1,
+            "horizon": 2,
+            "targets": {"five_percent": 75.0},
+            "params": {"max_monthly_improve": 10.0},
+        },
+    ).json()
+    metric = plan["metrics"]["five_percent"]
+    return {
+        "reference_year": plan["reference_year"],
+        "reference_month": plan["reference_month"],
+        "n_months": plan["n_months"],
+        "as_of_year": 2024,
+        "as_of_month": 2,
+        "metrics": {
+            "five_percent": {
+                "projections": metric["projections"],
+                "target": metric["target"],
+                "required_change": metric["required_change"],
+                "chain_trajectory": metric["chain_trajectory"],
+                "monthly_change": metric["monthly_change"],
+            }
+        },
+    }
+
+
+def test_monitoring_insights(client):
+    body = _monitoring_body_from_plan(client)
+    response = client.post("/api/v1/monitoring/insights", json=body)
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["as_of_year"] == 2024
+    assert payload["as_of_month"] == 2
+    assert "five_percent" in payload["metrics"]
+    metric = payload["metrics"]["five_percent"]
+    assert metric["target"] == 75.0
+    assert metric["summary"]["stores_evaluated"] == 3
+    assert len(metric["stores"]) == 3
+
+
+def test_monitoring_insights_rejects_empty_projections(client):
+    response = client.post(
+        "/api/v1/monitoring/insights",
+        json={
+            "reference_year": 2024,
+            "reference_month": 1,
+            "n_months": 2,
+            "metrics": {
+                "five_percent": {
+                    "projections": [],
+                    "target": 75.0,
+                    "required_change": 5.0,
+                }
+            },
+        },
+    )
+    assert response.status_code == 422

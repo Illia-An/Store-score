@@ -10,6 +10,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { PlannerSessionService } from '../../core/services/planner-session.service';
 import { StoreDashboardComponent } from './components/store-dashboard/store-dashboard.component';
 import { StoreDetailComponent } from './components/store-detail/store-detail.component';
+import { MonitoringStoreBadgeComponent } from './components/monitoring-store-badge/monitoring-store-badge.component';
 import { TopToolbarComponent } from './components/top-toolbar/top-toolbar.component';
 
 @Component({
@@ -26,6 +27,7 @@ import { TopToolbarComponent } from './components/top-toolbar/top-toolbar.compon
     TopToolbarComponent,
     StoreDashboardComponent,
     StoreDetailComponent,
+    MonitoringStoreBadgeComponent,
   ],
   templateUrl: './store-page.component.html',
   styleUrl: './store-page.component.scss',

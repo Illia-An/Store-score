@@ -36,6 +36,8 @@ import {
   ReferencePeriods,
   resolveDashboardPeriods,
 } from '../models/planning.models';
+import { MonitoringInsightsResponse } from '../models/monitoring.models';
+import { MonitoringApiService } from './monitoring-api.service';
 import { PlanningApiService } from './planning-api.service';
 
 /** Toolbar chain-view modes (UI state; set-estimates is a placeholder). */
@@ -67,6 +69,7 @@ export const KPI_VIEW_OPTIONS: ReadonlyArray<{ value: KpiViewSelection; label: s
 @Injectable({ providedIn: 'root' })
 export class PlannerSessionService {
   private readonly api = inject(PlanningApiService);
+  private readonly monitoringApi = inject(MonitoringApiService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly fb = inject(FormBuilder);
 
@@ -85,6 +88,9 @@ export class PlannerSessionService {
   baseline: BaselineResponse | null = null;
   metricsOverview: MultiMetricBaselineResponse | null = null;
   multiMetricResult: MultiMetricPlanResult | null = null;
+  monitoringInsights: MonitoringInsightsResponse | null = null;
+  loadingMonitoring = false;
+  private monitoringRequestId = 0;
   /**
    * Chain Dashboard actuals: metricId → "year-month" → chain score.
    * Filled for horizon months that exist in source reference-periods.
@@ -468,6 +474,7 @@ export class PlannerSessionService {
     }
     if (clearPlanResults) {
       this.multiMetricResult = null;
+      this.monitoringInsights = null;
     }
     this.loadingBaseline = true;
     this.api
@@ -517,6 +524,7 @@ export class PlannerSessionService {
           this.multiMetricResult = mergeMultiMetricPlanResults(this.multiMetricResult, result);
           this.ensureSelectedStoreId();
           this.loadDashboardActuals();
+          this.loadMonitoringInsights();
           this.showMessage(`${this.selectedMetricConfig.label} planner completed`);
         },
         error: (err: ApiError) => this.showError(err.message),
@@ -566,8 +574,47 @@ export class PlannerSessionService {
       });
   }
 
+  /** Refresh plan-centric monitoring after a planner run (requires cached plan). */
+  loadMonitoringInsights(): void {
+    const cached = this.multiMetricResult;
+    if (!cached || Object.keys(cached.metrics).length === 0) {
+      this.monitoringInsights = null;
+      return;
+    }
+
+    const requestId = ++this.monitoringRequestId;
+    this.loadingMonitoring = true;
+    this.monitoringApi
+      .evaluateInsights(cached)
+      .pipe(
+        catchError((err) => MonitoringApiService.toError$(err)),
+        finalize(() => {
+          if (requestId === this.monitoringRequestId) {
+            this.loadingMonitoring = false;
+          }
+        }),
+      )
+      .subscribe({
+        next: (insights) => {
+          if (requestId !== this.monitoringRequestId) {
+            return;
+          }
+          this.monitoringInsights = insights;
+        },
+        error: (err: ApiError) => {
+          if (requestId !== this.monitoringRequestId) {
+            return;
+          }
+          this.monitoringInsights = null;
+          this.showError(err.message);
+        },
+      });
+  }
+
   resetApp(): void {
     this.multiMetricResult = null;
+    this.monitoringInsights = null;
+    this.monitoringRequestId += 1;
     this.baseline = null;
     this.metricsOverview = null;
     this.dashboardChainActualByMetricPeriod = {};

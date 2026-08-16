@@ -318,3 +318,106 @@ def export_filename(ref: Reference, metric_id: str = DEFAULT_METRIC_ID) -> str:
     if metric_id == FIVE_PERCENT.id:
         return f"store_planning_results_{ref[0]}_{ref[1]:02d}.xlsx"
     return f"store_planning_results_{metric_id}_{ref[0]}_{ref[1]:02d}.xlsx"
+
+
+def serialize_monitoring_results(
+    request: "MonitoringInsightsRequest",
+    evaluation: "MonitoringEvaluationResult",
+) -> "MonitoringInsightsResponse":
+    """Map domain monitoring results to API response models."""
+    from api.schemas.monitoring import (
+        BandResponse,
+        ChainMonitoringResponse,
+        MetricMonitoringResponse,
+        MonitoringInsightsResponse,
+        MonitoringPlanContext,
+        MonitoringRankingsResponse,
+        MonitoringSummaryResponse,
+        StoreLatestResponse,
+        StoreMeritResponse,
+        StoreMonitoringResponse,
+    )
+    from services.monitoring_service import MonitoringEvaluationResult as EvalResult
+
+    assert isinstance(evaluation, EvalResult)
+
+    metrics_out: dict[str, MetricMonitoringResponse] = {}
+    months_with_actual = 0
+    for metric_id, result in evaluation.metrics.items():
+        months_with_actual = max(months_with_actual, len(result.evaluate_months))
+        band = None
+        if result.band is not None:
+            band = BandResponse(
+                mean=result.band.mean,
+                std=result.band.std,
+                low=result.band.low,
+                high=result.band.high,
+            )
+        stores = [
+            StoreMonitoringResponse(
+                store_id=row.store_id,
+                latest=(
+                    StoreLatestResponse(
+                        planned=row.latest.planned,
+                        actual=row.latest.actual,
+                        deviation=row.latest.deviation,
+                        trend_deviation=row.latest.trend_deviation,
+                        trend_months_used=row.latest.trend_months_used,
+                        outside_band=row.latest.outside_band,
+                        severity=row.latest.severity,
+                    )
+                    if row.latest is not None
+                    else None
+                ),
+                merit=(
+                    StoreMeritResponse(
+                        value=row.merit.value,
+                        share=row.merit.share,
+                        planned_merit=row.merit.planned_merit,
+                        gap_vs_plan=row.merit.gap_vs_plan,
+                    )
+                    if row.merit is not None
+                    else None
+                ),
+                signal=row.signal.value,
+            )
+            for row in result.stores
+        ]
+        metrics_out[metric_id] = MetricMonitoringResponse(
+            target=result.target,
+            required_change=result.required_change,
+            chain=ChainMonitoringResponse(
+                planned_at_as_of=result.chain.planned_at_as_of,
+                actual_at_as_of=result.chain.actual_at_as_of,
+                gap_to_target=result.chain.gap_to_target,
+                on_track=result.chain.on_track,
+            ),
+            band=band,
+            stores=stores,
+            rankings=MonitoringRankingsResponse(
+                best_on_plan=result.rankings.best_on_plan,
+                worst_on_plan=result.rankings.worst_on_plan,
+                top_contributors=result.rankings.top_contributors,
+                top_detractors=result.rankings.top_detractors,
+            ),
+            summary=MonitoringSummaryResponse(
+                stores_evaluated=result.summary.stores_evaluated,
+                stores_behind_plan=result.summary.stores_behind_plan,
+                stores_ahead_of_plan=result.summary.stores_ahead_of_plan,
+                stores_outside_band=result.summary.stores_outside_band,
+                stores_insufficient_history=result.summary.stores_insufficient_history,
+            ),
+        )
+
+    as_of_year, as_of_month = evaluation.as_of
+    return MonitoringInsightsResponse(
+        reference_year=request.reference_year,
+        reference_month=request.reference_month,
+        as_of_year=as_of_year,
+        as_of_month=as_of_month,
+        plan_context=MonitoringPlanContext(
+            n_months=request.n_months,
+            months_with_actual=months_with_actual,
+        ),
+        metrics=metrics_out,
+    )

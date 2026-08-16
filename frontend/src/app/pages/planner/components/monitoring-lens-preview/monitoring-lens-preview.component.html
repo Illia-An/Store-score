@@ -1,0 +1,500 @@
+<mat-card class="panel monitoring-card lens-preview">
+  <mat-card-header>
+    <mat-card-title>Plan monitoring (lens preview)</mat-card-title>
+    <mat-card-subtitle>
+      Full reading order for comparison — does not replace the card above
+    </mat-card-subtitle>
+  </mat-card-header>
+  <mat-card-content>
+    @if (loading) {
+      <p class="empty-hint">Loading lens preview…</p>
+    } @else if (!hasPlan) {
+      <p class="empty-hint">Run planner to enable monitoring.</p>
+    } @else if (!insights || !hasMonitoringEvaluation(insights)) {
+      <p class="empty-hint">No actuals yet for evaluation.</p>
+    } @else {
+      @for (block of metricBlocks(); track block.metricId) {
+        @let metric = getMetricConfig(block.metricId);
+        @let data = block.data;
+        <section class="metric-block">
+          <h3 class="metric-title">{{ metric.label }}</h3>
+
+          <section class="lens">
+            <h4 class="lens-title">Evaluation window</h4>
+            <p class="lens-caption">When we look, and how much actual sits inside the plan.</p>
+            <p class="lens-body">
+              as of {{ insights.as_of_month }}/{{ insights.as_of_year }}
+              · {{ insights.plan_context.months_with_actual }} of
+              {{ insights.plan_context.n_months }} months have actuals
+            </p>
+            @if (needsTrendHint(data)) {
+              <p class="lens-hint">
+                Trend needs ≥3 months with plan and actual. Short history is not missing data —
+                latest-month deviation is still shown.
+              </p>
+            }
+          </section>
+
+          <section class="lens">
+            <h4 class="lens-title">Signal mix</h4>
+            <p class="lens-caption">How the network is composed — short history is a status, not an error.</p>
+            <div class="legend" aria-hidden="true">
+              @for (segment of signalMix(data); track segment.signal) {
+                <span class="legend-item">
+                  <i [style.background]="segment.fill"></i>
+                  {{ segment.label }} ({{ segment.count }})
+                </span>
+              }
+            </div>
+            <svg
+              class="mix-chart"
+              [attr.viewBox]="'0 0 ' + mixLayout.width + ' ' + mixLayout.height"
+              role="img"
+              aria-label="Signal mix"
+            >
+              @for (segment of mixSegments(data); track segment.signal) {
+                <rect
+                  [attr.x]="segment.x"
+                  [attr.y]="mixLayout.padding.top"
+                  [attr.width]="segment.width"
+                  [attr.height]="mixLayout.height - mixLayout.padding.top - mixLayout.padding.bottom"
+                  [attr.fill]="segment.fill"
+                >
+                  <title>{{ segment.label }}: {{ segment.count }}</title>
+                </rect>
+              }
+            </svg>
+          </section>
+
+          <section class="lens">
+            <h4 class="lens-title">Chain vs plan</h4>
+            <p class="lens-caption">
+              Network snapshot at as of — behind plan is not the same as short of target.
+            </p>
+            <div class="summary-grid">
+              <div>
+                <span class="label">Planned</span>
+                <span class="value">{{ formatMetricValue(data.chain.planned_at_as_of, metric) }}</span>
+              </div>
+              <div>
+                <span class="label">Actual</span>
+                <span class="value">{{ formatMetricValue(data.chain.actual_at_as_of, metric) }}</span>
+              </div>
+              <div>
+                <span class="label">Target</span>
+                <span class="value">{{ formatMetricValue(data.target, metric) }}</span>
+              </div>
+              <div>
+                <span class="label">Gap to target</span>
+                <span class="value">{{ formatMetricValue(data.chain.gap_to_target, metric) }}</span>
+              </div>
+              <div>
+                <span class="label">On track</span>
+                <span class="value">{{
+                  data.chain.on_track === true ? 'Yes' : data.chain.on_track === false ? 'No' : '—'
+                }}</span>
+              </div>
+            </div>
+            <svg
+              class="chain-chart"
+              [attr.viewBox]="'0 0 ' + chainLayout.width + ' ' + chainLayout.height"
+              role="img"
+              aria-label="Chain vs plan"
+            >
+              <rect
+                class="track"
+                [attr.x]="chainLayout.padding.left"
+                [attr.y]="chainLayout.height / 2 - 6"
+                [attr.width]="chainLayout.width - chainLayout.padding.left - chainLayout.padding.right"
+                height="12"
+                rx="6"
+              />
+              @for (marker of chainMarkers(data, metric); track marker.kind) {
+                @if (marker.kind === 'target') {
+                  <line
+                    class="target-marker"
+                    [attr.x1]="marker.x"
+                    [attr.y1]="chainLayout.height / 2 - 16"
+                    [attr.x2]="marker.x"
+                    [attr.y2]="chainLayout.height / 2 + 16"
+                  >
+                    <title>{{ marker.label }}</title>
+                  </line>
+                } @else {
+                  <circle
+                    class="chain-marker"
+                    [class]="marker.kind"
+                    [attr.cx]="marker.x"
+                    [attr.cy]="chainLayout.height / 2"
+                    r="7"
+                  >
+                    <title>{{ marker.label }}</title>
+                  </circle>
+                }
+                <text
+                  class="marker-label"
+                  [attr.x]="marker.x"
+                  [attr.y]="marker.kind === 'actual' ? 16 : chainLayout.height - 8"
+                  text-anchor="middle"
+                >
+                  {{ marker.label }}
+                </text>
+              }
+            </svg>
+          </section>
+
+          <section class="lens">
+            <h4 class="lens-title">Deviation distribution</h4>
+            <p class="lens-caption">
+              Where the mass of stores sits vs plan (0) and the band. Positive = better than plan.
+            </p>
+            @if (plottedHistogram(data).length) {
+              <svg
+                class="histogram-chart"
+                [attr.viewBox]="'0 0 ' + histogramLayout.width + ' ' + histogramLayout.height"
+                role="img"
+                aria-label="Deviation distribution"
+              >
+                @for (bar of plottedHistogram(data); track bar.start) {
+                  <rect
+                    class="hist-bar"
+                    [attr.x]="bar.x"
+                    [attr.y]="bar.y"
+                    [attr.width]="bar.width"
+                    [attr.height]="bar.height"
+                  >
+                    <title>{{ histogramTooltip(bar, metric) }}</title>
+                  </rect>
+                }
+                @for (line of histogramGuideLines(data, metric); track line.kind) {
+                  <line
+                    class="guide-line"
+                    [class]="'guide-' + line.kind"
+                    [attr.x1]="line.x"
+                    [attr.y1]="histogramLayout.padding.top"
+                    [attr.x2]="line.x"
+                    [attr.y2]="histogramLayout.height - histogramLayout.padding.bottom"
+                  >
+                    <title>{{ line.label }}</title>
+                  </line>
+                }
+                @for (tick of histogramXTicks(data, metric); track tick.label) {
+                  <text
+                    class="axis-tick"
+                    [attr.x]="tick.x"
+                    [attr.y]="histogramLayout.height - 10"
+                    text-anchor="middle"
+                  >
+                    {{ tick.label }}
+                  </text>
+                }
+              </svg>
+            } @else {
+              <p class="empty-hint">No latest deviation to bin.</p>
+            }
+          </section>
+
+          <section class="lens rankings-lens">
+            <div class="rank-column">
+              <h4 class="lens-title">Off-plan stores</h4>
+              <p class="lens-caption">By latest deviation — execution vs own plan.</p>
+              <div class="bars-pair">
+                <div>
+                  <h5 class="bar-heading">Worst on plan</h5>
+                  @if (worstBars(data).length) {
+                    <svg
+                      class="bar-chart"
+                      [attr.viewBox]="'0 0 ' + barLayout.width + ' ' + barLayout.height"
+                    >
+                      @for (plotted of plottedDeviationBars(worstBars(data)); track plotted.bar.storeId) {
+                        <text
+                          class="bar-label"
+                          [attr.x]="barLayout.padding.left - 4"
+                          [attr.y]="plotted.y + barHeight(worstBars(data).length) / 2 + 3"
+                          text-anchor="end"
+                        >
+                          {{ plotted.bar.storeId }}
+                        </text>
+                        <rect
+                          class="bar-rect behind"
+                          [attr.x]="barLayout.padding.left"
+                          [attr.y]="plotted.y"
+                          [attr.width]="plotted.width"
+                          [attr.height]="barHeight(worstBars(data).length)"
+                          role="button"
+                          tabindex="0"
+                          (click)="navigateToStore(plotted.bar.storeId)"
+                          (keydown.enter)="navigateToStore(plotted.bar.storeId)"
+                        >
+                          <title>
+                            Store {{ plotted.bar.storeId }}:
+                            {{ formatMetricValue(plotted.bar.deviation, metric) }}
+                          </title>
+                        </rect>
+                      }
+                    </svg>
+                  } @else {
+                    <p class="empty-hint">No worst-on-plan ranking.</p>
+                  }
+                </div>
+                <div>
+                  <h5 class="bar-heading">Best on plan</h5>
+                  @if (bestBars(data).length) {
+                    <svg
+                      class="bar-chart"
+                      [attr.viewBox]="'0 0 ' + barLayout.width + ' ' + barLayout.height"
+                    >
+                      @for (plotted of plottedDeviationBars(bestBars(data)); track plotted.bar.storeId) {
+                        <text
+                          class="bar-label"
+                          [attr.x]="barLayout.padding.left - 4"
+                          [attr.y]="plotted.y + barHeight(bestBars(data).length) / 2 + 3"
+                          text-anchor="end"
+                        >
+                          {{ plotted.bar.storeId }}
+                        </text>
+                        <rect
+                          class="bar-rect ahead"
+                          [attr.x]="barLayout.padding.left"
+                          [attr.y]="plotted.y"
+                          [attr.width]="plotted.width"
+                          [attr.height]="barHeight(bestBars(data).length)"
+                          role="button"
+                          tabindex="0"
+                          (click)="navigateToStore(plotted.bar.storeId)"
+                          (keydown.enter)="navigateToStore(plotted.bar.storeId)"
+                        >
+                          <title>
+                            Store {{ plotted.bar.storeId }}:
+                            {{ formatMetricValue(plotted.bar.deviation, metric) }}
+                          </title>
+                        </rect>
+                      }
+                    </svg>
+                  } @else {
+                    <p class="empty-hint">No best-on-plan ranking.</p>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <div class="rank-column">
+              <h4 class="lens-title">Network movers</h4>
+              <p class="lens-caption">By merit share — weighted pull on the chain. Empty if too few actual months.</p>
+              @if (!hasMerit(data)) {
+                <p class="lens-hint">Merit unavailable until enough months with actuals.</p>
+              } @else {
+                <div class="bars-pair">
+                  <div>
+                    <h5 class="bar-heading">Top detractors</h5>
+                    @if (detractorBars(data).length) {
+                      <svg
+                        class="bar-chart"
+                        [attr.viewBox]="'0 0 ' + barLayout.width + ' ' + barLayout.height"
+                      >
+                        @for (plotted of plottedMeritBars(detractorBars(data)); track plotted.bar.storeId) {
+                          <text
+                            class="bar-label"
+                            [attr.x]="barLayout.padding.left - 4"
+                            [attr.y]="plotted.y + barHeight(detractorBars(data).length) / 2 + 3"
+                            text-anchor="end"
+                          >
+                            {{ plotted.bar.storeId }}
+                          </text>
+                          <rect
+                            class="bar-rect behind"
+                            [attr.x]="barLayout.padding.left"
+                            [attr.y]="plotted.y"
+                            [attr.width]="plotted.width"
+                            [attr.height]="barHeight(detractorBars(data).length)"
+                            role="button"
+                            tabindex="0"
+                            (click)="navigateToStore(plotted.bar.storeId)"
+                            (keydown.enter)="navigateToStore(plotted.bar.storeId)"
+                          >
+                            <title>Store {{ plotted.bar.storeId }}: merit {{ plotted.bar.merit.toFixed(4) }}</title>
+                          </rect>
+                        }
+                      </svg>
+                    } @else {
+                      <p class="empty-hint">No detractors ranked.</p>
+                    }
+                  </div>
+                  <div>
+                    <h5 class="bar-heading">Top contributors</h5>
+                    @if (contributorBars(data).length) {
+                      <svg
+                        class="bar-chart"
+                        [attr.viewBox]="'0 0 ' + barLayout.width + ' ' + barLayout.height"
+                      >
+                        @for (
+                          plotted of plottedMeritBars(contributorBars(data));
+                          track plotted.bar.storeId
+                        ) {
+                          <text
+                            class="bar-label"
+                            [attr.x]="barLayout.padding.left - 4"
+                            [attr.y]="plotted.y + barHeight(contributorBars(data).length) / 2 + 3"
+                            text-anchor="end"
+                          >
+                            {{ plotted.bar.storeId }}
+                          </text>
+                          <rect
+                            class="bar-rect ahead"
+                            [attr.x]="barLayout.padding.left"
+                            [attr.y]="plotted.y"
+                            [attr.width]="plotted.width"
+                            [attr.height]="barHeight(contributorBars(data).length)"
+                            role="button"
+                            tabindex="0"
+                            (click)="navigateToStore(plotted.bar.storeId)"
+                            (keydown.enter)="navigateToStore(plotted.bar.storeId)"
+                          >
+                            <title>Store {{ plotted.bar.storeId }}: merit {{ plotted.bar.merit.toFixed(4) }}</title>
+                          </rect>
+                        }
+                      </svg>
+                    } @else {
+                      <p class="empty-hint">No contributors ranked.</p>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          </section>
+
+          <section class="lens">
+            <h4 class="lens-title">Deviation vs merit</h4>
+            <p class="lens-caption">
+              Secondary. Shown only for stores with merit — otherwise Y=0 would be misleading.
+            </p>
+            @if (plottedScatter(data).length) {
+              <svg
+                class="scatter-chart"
+                [attr.viewBox]="'0 0 ' + scatterLayout.width + ' ' + scatterLayout.height"
+                role="img"
+                aria-label="Deviation vs merit"
+              >
+                @if (scatterZeroX(data) != null) {
+                  <line
+                    class="guide-line guide-zero"
+                    [attr.x1]="scatterZeroX(data)"
+                    [attr.y1]="scatterLayout.padding.top"
+                    [attr.x2]="scatterZeroX(data)"
+                    [attr.y2]="scatterLayout.height - scatterLayout.padding.bottom"
+                  />
+                }
+                @for (plotted of plottedScatter(data); track plotted.point.storeId) {
+                  <circle
+                    class="scatter-point"
+                    [attr.cx]="plotted.x"
+                    [attr.cy]="plotted.y"
+                    r="4"
+                    [attr.fill]="monitoringSignalFill(plotted.point.signal)"
+                    role="button"
+                    tabindex="0"
+                    (click)="navigateToStore(plotted.point.storeId)"
+                    (keydown.enter)="navigateToStore(plotted.point.storeId)"
+                  >
+                    <title>{{ scatterTooltip(plotted.point, metric) }}</title>
+                  </circle>
+                }
+                @for (tick of scatterXTicks(data, metric); track tick.label) {
+                  <text
+                    class="axis-tick"
+                    [attr.x]="tick.x"
+                    [attr.y]="scatterLayout.height - 12"
+                    text-anchor="middle"
+                  >
+                    {{ tick.label }}
+                  </text>
+                }
+                <text
+                  class="axis-label"
+                  [attr.x]="scatterLayout.width / 2"
+                  [attr.y]="scatterLayout.height - 2"
+                  text-anchor="middle"
+                >
+                  Deviation from plan ({{ metric.unit }})
+                </text>
+                <text
+                  class="axis-label"
+                  [attr.transform]="'rotate(-90) translate(' + (-scatterLayout.height / 2) + ' 14)'"
+                  text-anchor="middle"
+                >
+                  Merit (weighted)
+                </text>
+              </svg>
+            } @else {
+              <p class="lens-hint">Merit unavailable — scatter hidden so short-history stores are not plotted at Y=0.</p>
+            }
+          </section>
+
+          <section class="lens">
+            <h4 class="lens-title">Store detail</h4>
+            <p class="lens-caption">
+              Drill-down. Click a row to open the store page. Default: 20 rows, sorted by deviation.
+            </p>
+            <div class="table-toolbar">
+              <span>{{ visibleRows(data).length }} of {{ data.stores.length }} stores</span>
+              <button mat-stroked-button type="button" (click)="showAllRows = !showAllRows">
+                {{ showAllRows ? 'Show 20' : 'Show all' }}
+              </button>
+            </div>
+            <div class="table-wrap">
+              <table class="monitoring-table">
+                <thead>
+                  <tr>
+                    <th>
+                      <button type="button" class="sort-btn" (click)="toggleSort('store_id')">
+                        Store{{ sortMark('store_id') }}
+                      </button>
+                    </th>
+                    <th>
+                      <button type="button" class="sort-btn" (click)="toggleSort('deviation')">
+                        Deviation{{ sortMark('deviation') }}
+                      </button>
+                    </th>
+                    <th>
+                      <button type="button" class="sort-btn" (click)="toggleSort('merit')">
+                        Merit{{ sortMark('merit') }}
+                      </button>
+                    </th>
+                    <th>Signal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of visibleRows(data); track row.store_id) {
+                    <tr
+                      class="clickable-row"
+                      (click)="navigateToStore(row.store_id)"
+                      (keydown.enter)="navigateToStore(row.store_id)"
+                      tabindex="0"
+                    >
+                      <td>{{ row.store_id }}</td>
+                      <td>{{ formatMetricValue(row.latest?.deviation ?? null, metric) }}</td>
+                      <td>{{ row.merit?.value ?? '—' }}</td>
+                      <td>
+                        <span class="signal-badge" [class]="monitoringSignalClass(row.signal)">
+                          {{ monitoringSignalLabel(row.signal) }}
+                        </span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <app-monitoring-plan-actual-lens
+            [metricId]="block.metricId"
+            [insights]="insights"
+            [metricInsights]="data"
+            [planResult]="planFor(block.metricId)"
+            [storeActualByMetricPeriod]="storeActualByMetricPeriod"
+          />
+        </section>
+      }
+    }
+  </mat-card-content>
+</mat-card>

@@ -1,0 +1,163 @@
+@if (hasScatterData) {
+  <div class="charts-grid">
+    <section class="scatter-panel">
+      <div class="panel-header">
+        <h4 class="panel-title">Deviation vs merit</h4>
+        <span class="panel-subtitle">{{ scatterPoints.length }} stores · click a point to open store</span>
+      </div>
+
+      <div class="legend" aria-hidden="true">
+        <span class="legend-item ahead"><i></i>Ahead</span>
+        <span class="legend-item behind"><i></i>Behind</span>
+        <span class="legend-item on-plan"><i></i>On plan</span>
+        <span class="legend-item outside"><i></i>Outside band</span>
+        <span class="legend-item insufficient"><i></i>Short history</span>
+      </div>
+
+      <svg class="scatter-chart" [attr.viewBox]="scatterViewBox" role="img" aria-label="Deviation vs merit scatter">
+        @for (tick of scatterYTicks; track tick.label) {
+          <line
+            class="grid-line"
+            [attr.x1]="scatterLayout.padding.left"
+            [attr.y1]="tick.y"
+            [attr.x2]="scatterLayout.width - scatterLayout.padding.right"
+            [attr.y2]="tick.y"
+          />
+          <text class="axis-tick" [attr.x]="scatterLayout.padding.left - 6" [attr.y]="tick.y + 3" text-anchor="end">
+            {{ tick.label }}
+          </text>
+        }
+
+        @if (zeroLineX != null) {
+          <line
+            class="zero-line"
+            [attr.x1]="zeroLineX"
+            [attr.y1]="scatterLayout.padding.top"
+            [attr.x2]="zeroLineX"
+            [attr.y2]="scatterLayout.height - scatterLayout.padding.bottom"
+          />
+        }
+
+        @for (line of bandLines; track line.kind) {
+          <line
+            class="band-line"
+            [class]="'band-' + line.kind"
+            [attr.x1]="line.x"
+            [attr.y1]="scatterLayout.padding.top"
+            [attr.x2]="line.x"
+            [attr.y2]="scatterLayout.height - scatterLayout.padding.bottom"
+          >
+            <title>{{ line.label }}</title>
+          </line>
+        }
+
+        @for (plotted of plottedScatter; track plotted.point.storeId) {
+          <circle
+            class="scatter-point"
+            [attr.cx]="plotted.x"
+            [attr.cy]="plotted.y"
+            r="4.5"
+            [attr.fill]="monitoringSignalFill(plotted.point.signal)"
+            role="button"
+            tabindex="0"
+            (click)="navigateToStore(plotted.point.storeId)"
+            (keydown.enter)="navigateToStore(plotted.point.storeId)"
+          >
+            <title>{{ scatterTooltip(plotted.point) }}</title>
+          </circle>
+        }
+
+        @for (tick of scatterXTicks; track tick.label) {
+          <text
+            class="axis-tick"
+            [attr.x]="tick.x"
+            [attr.y]="scatterLayout.height - 14"
+            text-anchor="middle"
+          >
+            {{ tick.label }}
+          </text>
+        }
+
+        <text
+          class="axis-label"
+          [attr.x]="scatterLayout.width / 2"
+          [attr.y]="scatterLayout.height - 2"
+          text-anchor="middle"
+        >
+          Deviation from plan ({{ metric.unit }})
+        </text>
+        <text
+          class="axis-label y-label"
+          [attr.transform]="'rotate(-90) translate(' + (-scatterLayout.height / 2) + ' ' + 14 + ')'"
+          text-anchor="middle"
+        >
+          Merit (weighted)
+        </text>
+      </svg>
+    </section>
+
+    <section class="bars-panel">
+      <div class="bar-column">
+        <h4 class="panel-title">Worst on plan</h4>
+        <svg class="bar-chart" [attr.viewBox]="'0 0 ' + barLayout.width + ' ' + barLayout.height">
+          @for (plotted of plottedBars(worstBars, true); track plotted.bar.storeId) {
+            <text
+              class="bar-label"
+              [attr.x]="barLayout.padding.left - 4"
+              [attr.y]="plotted.y + barHeight() / 2 + 3"
+              text-anchor="end"
+            >
+              {{ plotted.bar.storeId }}
+            </text>
+            <rect
+              class="bar-rect behind"
+              [attr.x]="barLayout.padding.left"
+              [attr.y]="plotted.y"
+              [attr.width]="plotted.width"
+              [attr.height]="barHeight()"
+              role="button"
+              tabindex="0"
+              (click)="navigateToStore(plotted.bar.storeId)"
+            >
+              <title>
+                Store {{ plotted.bar.storeId }}: {{ formatDeviation(plotted.bar.deviation) }}
+              </title>
+            </rect>
+          }
+        </svg>
+      </div>
+
+      <div class="bar-column">
+        <h4 class="panel-title">Best on plan</h4>
+        <svg class="bar-chart" [attr.viewBox]="'0 0 ' + barLayout.width + ' ' + barLayout.height">
+          @for (plotted of plottedBars(bestBars, false); track plotted.bar.storeId) {
+            <text
+              class="bar-label"
+              [attr.x]="barLayout.padding.left - 4"
+              [attr.y]="plotted.y + barHeight() / 2 + 3"
+              text-anchor="end"
+            >
+              {{ plotted.bar.storeId }}
+            </text>
+            <rect
+              class="bar-rect ahead"
+              [attr.x]="barLayout.padding.left"
+              [attr.y]="plotted.y"
+              [attr.width]="plotted.width"
+              [attr.height]="barHeight()"
+              role="button"
+              tabindex="0"
+              (click)="navigateToStore(plotted.bar.storeId)"
+            >
+              <title>
+                Store {{ plotted.bar.storeId }}: {{ formatDeviation(plotted.bar.deviation) }}
+              </title>
+            </rect>
+          }
+        </svg>
+      </div>
+    </section>
+  </div>
+} @else {
+  <p class="empty-hint">No chart data for this metric.</p>
+}

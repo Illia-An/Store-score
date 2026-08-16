@@ -1,0 +1,134 @@
+.lens {
+  margin-bottom: 0.25rem;
+}
+
+.lens-title {
+  margin: 0 0 0.2rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.lens-caption {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.store-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  margin-bottom: 0.4rem;
+}
+
+.store-picker select {
+  font: inherit;
+  padding: 0.15rem 0.35rem;
+}
+
+.gap-readout {
+  margin: 0 0 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.gap-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.grid-line {
+  stroke: rgba(0, 0, 0, 0.08);
+  stroke-width: 1;
+}
+
+.as-of-line {
+  stroke: rgba(0, 0, 0, 0.35);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.plan-line {
+  fill: none;
+  stroke: #1565c0;
+  stroke-width: 2;
+}
+
+.plan-point {
+  fill: #1565c0;
+  stroke: #fff;
+  stroke-width: 1;
+}
+
+.actual-line {
+  fill: none;
+  stroke: #2e7d32;
+  stroke-width: 2;
+}
+
+.actual-point {
+  fill: #2e7d32;
+  stroke: #fff;
+  stroke-width: 1;
+}
+
+.gap-connector {
+  stroke: #c62828;
+  stroke-width: 2;
+}
+
+.gap-label,
+.axis-tick,
+.axis-label {
+  font-size: 10px;
+  fill: rgba(0, 0, 0, 0.65);
+}
+
+.gap-label {
+  fill: #c62828;
+  font-weight: 600;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.85rem;
+  margin-top: 0.35rem;
+  font-size: 0.72rem;
+  color: rgba(0, 0, 0, 0.7);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+
+  i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  &.plan i {
+    background: #1565c0;
+  }
+
+  &.actual i {
+    background: #2e7d32;
+  }
+
+  &.as-of i {
+    background: rgba(0, 0, 0, 0.35);
+    border-radius: 0;
+    height: 2px;
+  }
+}
+
+.empty-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
+  color: rgba(0, 0, 0, 0.6);
+}

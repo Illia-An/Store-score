@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from api.dependencies import clear_prepared_data_cache, get_prepared_data
 from api.exceptions import register_exception_handlers
-from api.routers import baseline, health, plans
+from api.routers import baseline, health, monitoring, plans
 
 load_dotenv()
 
@@ -48,6 +48,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(baseline.router, prefix=API_PREFIX)
     app.include_router(plans.router, prefix=API_PREFIX)
+    app.include_router(monitoring.router, prefix=API_PREFIX)
 
     return app
 

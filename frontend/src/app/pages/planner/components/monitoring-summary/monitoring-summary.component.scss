@@ -1,0 +1,110 @@
+.monitoring-card {
+  margin-top: 1rem;
+}
+
+.loading-inline {
+  display: flex;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.empty-hint {
+  color: var(--mat-sys-on-surface-variant, #666);
+  margin: 0.5rem 0;
+}
+
+.metric-block + .metric-block {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.metric-title {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.label {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--mat-sys-on-surface-variant, #666);
+}
+
+.value {
+  font-weight: 600;
+}
+
+.rankings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+
+.store-table-panel {
+  margin-top: 0.5rem;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.monitoring-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.monitoring-table th,
+.monitoring-table td {
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.signal-badge {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+
+.signal-ahead {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+
+.signal-behind {
+  background: #ffebee;
+  color: #c62828;
+}
+
+.signal-outside {
+  background: #fff3e0;
+  color: #e65100;
+}
+
+.signal-insufficient {
+  background: #eceff1;
+  color: #546e7a;
+}
+
+.signal-on-plan {
+  background: #e3f2fd;
+  color: #1565c0;
+}

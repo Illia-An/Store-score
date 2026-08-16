@@ -1,0 +1,158 @@
+.charts-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  margin: 1rem 0;
+}
+
+@media (max-width: 960px) {
+  .charts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel-header {
+  margin-bottom: 0.35rem;
+}
+
+.panel-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.panel-subtitle {
+  font-size: 0.75rem;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.85rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.72rem;
+  color: rgba(0, 0, 0, 0.7);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+
+  i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  &.ahead i {
+    background: #2e7d32;
+  }
+
+  &.behind i {
+    background: #c62828;
+  }
+
+  &.on-plan i {
+    background: #1565c0;
+  }
+
+  &.outside i {
+    background: #e65100;
+  }
+
+  &.insufficient i {
+    background: #90a4ae;
+  }
+}
+
+.scatter-chart,
+.bar-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.grid-line {
+  stroke: rgba(0, 0, 0, 0.08);
+  stroke-width: 1;
+}
+
+.zero-line {
+  stroke: rgba(0, 0, 0, 0.25);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.band-line {
+  stroke-width: 1;
+  stroke-dasharray: 5 4;
+  opacity: 0.75;
+}
+
+.band-low,
+.band-high {
+  stroke: #e65100;
+}
+
+.band-mean {
+  stroke: #6a1b9a;
+}
+
+.scatter-point {
+  cursor: pointer;
+  stroke: #fff;
+  stroke-width: 1;
+  opacity: 0.85;
+
+  &:hover {
+    opacity: 1;
+    stroke-width: 1.5;
+  }
+}
+
+.axis-tick,
+.axis-label {
+  font-size: 10px;
+  fill: rgba(0, 0, 0, 0.65);
+}
+
+.bars-panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.bar-column {
+  min-width: 0;
+}
+
+.bar-label {
+  font-size: 9px;
+  fill: rgba(0, 0, 0, 0.7);
+}
+
+.bar-rect {
+  cursor: pointer;
+  opacity: 0.9;
+
+  &.behind {
+    fill: #ef9a9a;
+  }
+
+  &.ahead {
+    fill: #a5d6a7;
+  }
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
+.empty-hint {
+  margin: 0.75rem 0;
+  font-size: 0.875rem;
+  color: rgba(0, 0, 0, 0.6);
+}

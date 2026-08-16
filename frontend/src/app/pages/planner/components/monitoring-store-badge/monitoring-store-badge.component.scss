@@ -1,0 +1,34 @@
+.monitoring-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.75rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.signal-ahead {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+
+.signal-behind {
+  background: #ffebee;
+  color: #c62828;
+}
+
+.signal-outside {
+  background: #fff3e0;
+  color: #e65100;
+}
+
+.signal-insufficient {
+  background: #eceff1;
+  color: #546e7a;
+}
+
+.signal-on-plan {
+  background: #e3f2fd;
+  color: #1565c0;
+}

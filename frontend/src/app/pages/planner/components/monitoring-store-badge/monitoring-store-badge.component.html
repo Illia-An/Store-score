@@ -1,0 +1,8 @@
+@if (hasPlan && row) {
+  <span class="monitoring-badge" [class]="monitoringSignalClass(row.signal)">
+    {{ monitoringSignalLabel(row.signal) }}
+    @if (row.merit) {
+      · merit {{ row.merit.value | number: '1.3-3' }}
+    }
+  </span>
+}

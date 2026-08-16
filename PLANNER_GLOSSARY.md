@@ -91,3 +91,17 @@
 ## Сюжет одной строкой
 
 > Дыра до цели → потолок у каждого магазина → раздача по приоритету → остаток в копилку → профиль по месяцам → проверка feasible.
+
+---
+
+## Monitoring (plan-centric, отдельный слой)
+
+| Термин | Смысл |
+|--------|--------|
+| **Deviation** | `actual` vs `planned` (direction-aware); положительное = лучше плана |
+| **Band** | μ(deviation) ± k·σ по сети на окне оценки |
+| **Trend** | Наклон deviation за ≥3 месяца |
+| **Merit** | `weight × signed_improvement` — вклад магазина в движение к target плана |
+| **Signal** | `on_plan` / `ahead_of_plan` / `behind_plan` / `outside_band` / `insufficient_history` |
+
+Подробнее: `MONITORING.md`.

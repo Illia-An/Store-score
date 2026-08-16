@@ -22,6 +22,18 @@
       [referenceMonth]="session.referenceForm.value.month"
       [nMonths]="session.nMonthsForDashboard"
     />
+    <app-monitoring-summary
+      [insights]="session.monitoringInsights"
+      [loading]="session.loadingMonitoring"
+      [hasPlan]="session.hasPlannedMetrics"
+    />
+    <app-monitoring-lens-preview
+      [insights]="session.monitoringInsights"
+      [loading]="session.loadingMonitoring"
+      [hasPlan]="session.hasPlannedMetrics"
+      [multiMetricResult]="session.multiMetricResult"
+      [storeActualByMetricPeriod]="session.dashboardStoreActualByMetricPeriod"
+    />
   } @else {
     <div class="layout">
       <aside class="left-column">

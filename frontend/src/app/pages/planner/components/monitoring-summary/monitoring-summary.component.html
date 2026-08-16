@@ -1,0 +1,104 @@
+<mat-card class="panel monitoring-card">
+  <mat-card-header>
+    <mat-card-title>Plan monitoring</mat-card-title>
+    <mat-card-subtitle>
+      Actual vs planned execution
+      @if (insights) {
+        · as of {{ insights.as_of_month }}/{{ insights.as_of_year }}
+      }
+    </mat-card-subtitle>
+  </mat-card-header>
+  <mat-card-content>
+    @if (loading) {
+      <div class="loading-inline"><mat-spinner diameter="28"></mat-spinner></div>
+    } @else if (!hasPlan) {
+      <p class="empty-hint">Run planner to enable monitoring.</p>
+    } @else if (!insights || !hasMonitoringEvaluation(insights)) {
+      <p class="empty-hint">No actuals yet for evaluation.</p>
+    } @else {
+      @for (block of metricBlocks(); track block.metricId) {
+        @let metric = getMetricConfig(block.metricId);
+        @let data = block.data;
+        <section class="metric-block">
+          <h3 class="metric-title">{{ metric.label }}</h3>
+          <div class="summary-grid">
+            <div>
+              <span class="label">Gap to target</span>
+              <span class="value">{{ formatMetricValue(data.chain.gap_to_target, metric) }}</span>
+            </div>
+            <div>
+              <span class="label">On track</span>
+              <span class="value">{{ data.chain.on_track === true ? 'Yes' : data.chain.on_track === false ? 'No' : '—' }}</span>
+            </div>
+            <div>
+              <span class="label">Behind plan</span>
+              <span class="value">{{ data.summary.stores_behind_plan }}</span>
+            </div>
+            <div>
+              <span class="label">Ahead of plan</span>
+              <span class="value">{{ data.summary.stores_ahead_of_plan }}</span>
+            </div>
+            <div>
+              <span class="label">Outside band</span>
+              <span class="value">{{ data.summary.stores_outside_band }}</span>
+            </div>
+          </div>
+
+          <div class="rankings">
+            <div>
+              <span class="label">Worst on plan</span>
+              <span class="chips">
+                @for (id of data.rankings.worst_on_plan; track id) {
+                  <mat-chip>{{ id }}</mat-chip>
+                }
+              </span>
+            </div>
+            <div>
+              <span class="label">Best on plan</span>
+              <span class="chips">
+                @for (id of data.rankings.best_on_plan; track id) {
+                  <mat-chip>{{ id }}</mat-chip>
+                }
+              </span>
+            </div>
+          </div>
+
+          <app-monitoring-network-chart [metricId]="block.metricId" [insights]="data" />
+
+          <mat-expansion-panel class="store-table-panel">
+            <mat-expansion-panel-header>
+              <mat-panel-title>Store detail</mat-panel-title>
+              <mat-panel-description>{{ data.summary.stores_evaluated }} stores</mat-panel-description>
+            </mat-expansion-panel-header>
+            <div class="table-wrap">
+              <table class="monitoring-table">
+                <thead>
+                  <tr>
+                    <th>Store</th>
+                    <th>Deviation</th>
+                    <th>Merit</th>
+                    <th>Signal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of data.stores; track row.store_id) {
+                    <tr>
+                      <td>{{ row.store_id }}</td>
+                      <td>{{ formatMetricValue(row.latest?.deviation ?? null, metric) }}</td>
+                      <td>{{ row.merit?.value ?? '—' }}</td>
+                      <td>
+                        <span class="signal-badge" [class]="monitoringSignalClass(row.signal)">
+                          {{ monitoringSignalLabel(row.signal) }}
+                        </span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </mat-expansion-panel>
+        </section>
+      }
+    }
+  </mat-card-content>
+</mat-card>

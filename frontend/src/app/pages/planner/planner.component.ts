@@ -22,6 +22,8 @@ import {
 } from '../../core/models/metric.config';
 import { PlannerSessionService } from '../../core/services/planner-session.service';
 import { ChainDashboardComponent } from './components/chain-dashboard/chain-dashboard.component';
+import { MonitoringLensPreviewComponent } from './components/monitoring-lens-preview/monitoring-lens-preview.component';
+import { MonitoringSummaryComponent } from './components/monitoring-summary/monitoring-summary.component';
 import { PlannerVisualizationComponent } from './components/planner-visualization/planner-visualization.component';
 import { TopToolbarComponent } from './components/top-toolbar/top-toolbar.component';
 
@@ -41,6 +43,8 @@ import { TopToolbarComponent } from './components/top-toolbar/top-toolbar.compon
     MatSnackBarModule,
     TopToolbarComponent,
     ChainDashboardComponent,
+    MonitoringSummaryComponent,
+    MonitoringLensPreviewComponent,
     PlannerVisualizationComponent,
   ],
   templateUrl: './planner.component.html',

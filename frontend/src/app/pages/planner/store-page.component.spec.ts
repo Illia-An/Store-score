@@ -42,10 +42,12 @@ describe('StorePageComponent', () => {
       'getReferencePeriods',
       'getBaseline',
       'getAllMetricsBaseline',
+      'getLatestPlan',
       'runMultiMetricPlan',
       'exportMultiMetricPlan',
     ]);
     api.getReferencePeriods.and.returnValue(of(referencePeriods));
+    api.getLatestPlan.and.returnValue(of({ plan: null }));
     api.getBaseline.and.returnValue(of(baseline));
     api.getAllMetricsBaseline.and.returnValue(
       of({

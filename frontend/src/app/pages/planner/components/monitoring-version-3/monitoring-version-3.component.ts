@@ -205,7 +205,8 @@ export class MonitoringVersion3Component {
   }
 
   selectStore(metricId: string, storeId: number): void {
-    this.selectedStoreByMetric[metricId] = storeId;
+    this.selectedStoreByMetric[metricId] =
+      this.selectedStoreByMetric[metricId] === storeId ? null : storeId;
   }
 
   onTrendWindowInput(event: Event): void {

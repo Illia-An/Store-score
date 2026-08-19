@@ -21,7 +21,7 @@
   }
 
   @if (model; as gap) {
-    <p class="gap-readout">
+    <p class="gap-readout" [style.color]="monitoringDeviationFill(gap.deviation)">
       Store {{ gap.storeId }} · as of gap
       {{ formatMetricValue(gap.deviation, metric) }}
       (positive = better than plan)
@@ -77,11 +77,13 @@
           [attr.y1]="line.y1"
           [attr.x2]="line.x"
           [attr.y2]="line.y2"
+          [style.stroke]="monitoringDeviationFill(gap.deviation)"
         />
         <text
           class="gap-label"
           [attr.x]="line.x + 6"
           [attr.y]="(line.y1 + line.y2) / 2 + 3"
+          [style.fill]="monitoringDeviationFill(gap.deviation)"
         >
           {{ formatMetricValue(gap.deviation, metric) }}
         </text>

@@ -1,0 +1,349 @@
+<h2 mat-dialog-title class="dialog-title">
+  Sandbox scenario · Store {{ data.storeId }}
+  <span class="dialog-metric-label">· {{ metric.label }}</span>
+</h2>
+
+<mat-dialog-content class="dialog-content">
+  <section class="section scenario-header">
+    <div class="scenario-status">
+      <span>{{ scenarioSourceStoreIds.length }} source stores</span>
+      <span>{{ counterpartRows.length }} eligible receivers</span>
+      <span>{{ excludedRows.length }} excluded</span>
+    </div>
+    <div class="view-mode-toggle" role="group" aria-label="Sandbox view mode">
+      @for (mode of viewModes; track mode) {
+        <button
+          type="button"
+          class="view-mode-btn"
+          [class.active]="viewMode === mode"
+          (click)="setViewMode(mode)"
+        >
+          {{ mode }}
+        </button>
+      }
+    </div>
+  </section>
+
+  <section class="section">
+    <h3 class="section-title">Source group</h3>
+    <p class="section-caption">
+      Stores where you change last-month estimate. Each preview contributes to one KPI scenario.
+    </p>
+    @if (scenarioSourceStoreIds.length) {
+      <div class="scenario-list">
+        @for (storeId of scenarioSourceStoreIds; track storeId) {
+          <div class="scenario-chip">
+            <button
+              type="button"
+              class="store-chip"
+              [class.active]="storeId === data.storeId"
+              (click)="openScenarioStore(storeId)"
+            >
+              Store {{ storeId }}
+              @if (storeId === data.storeId) {
+                <span class="current-badge">current</span>
+              }
+            </button>
+            @if (storeId !== data.storeId) {
+              <button
+                mat-stroked-button
+                type="button"
+                class="scenario-remove"
+                (click)="removeScenarioStore(storeId)"
+              >
+                Remove
+              </button>
+            }
+          </div>
+        }
+      </div>
+    } @else {
+      <p class="empty-hint">No source stores in this scenario yet.</p>
+    }
+    @if (scenarioCandidateStoreIds.length) {
+      <p class="section-caption scenario-caption">
+        Add source store ({{ scenarioCandidateStoreIds.length }}):
+      </p>
+      <div class="list-scroll-panel" role="listbox" aria-label="Add another source store">
+        <div class="store-chips store-chips-compact">
+          @for (storeId of scenarioCandidateStoreIds; track storeId) {
+            <button
+              type="button"
+              class="store-chip store-chip-compact"
+              role="option"
+              (click)="openScenarioStore(storeId)"
+            >
+              {{ storeId }}
+            </button>
+          }
+        </div>
+      </div>
+    }
+  </section>
+
+  <section class="section">
+    <h3 class="section-title">Counterpart group</h3>
+    <p class="section-caption">
+      Opposite signal mix that compensates source changes. Click a chip to include or exclude a
+      store from redistribution.
+    </p>
+    <div class="pool-toolbar">
+      <button mat-stroked-button type="button" (click)="includeAllCounterparts()">Include all</button>
+      <button
+        mat-stroked-button
+        type="button"
+        [disabled]="!canExcludeSelectedSources"
+        (click)="excludeSelectedSourcesFromPool()"
+      >
+        Exclude selected sources
+      </button>
+    </div>
+    @if (counterpartRows.length) {
+      <p class="section-caption scenario-caption">
+        Receivers ({{ counterpartRows.length }}):
+      </p>
+      <div class="list-scroll-panel" role="group" aria-label="Counterpart stores">
+        <div class="store-chips store-chips-compact">
+          @for (row of counterpartRows; track row.storeId) {
+            <button
+              type="button"
+              class="store-chip store-chip-compact"
+              [class.active]="row.included"
+              [class.excluded]="!row.included"
+              [class.source-only]="row.sourceOnly"
+              [attr.aria-pressed]="row.included"
+              [title]="counterpartChipTitle(row)"
+              (click)="toggleCounterpart(row.storeId, !row.included)"
+            >
+              {{ row.storeId }}
+            </button>
+          }
+        </div>
+      </div>
+    } @else {
+      <p class="empty-hint">No eligible counterpart stores for the current source mix.</p>
+    }
+  </section>
+
+  @if (excludedRows.length) {
+    <section class="section">
+      <h3 class="section-title">Excluded</h3>
+      <p class="section-caption">These stores do not give or receive in this scenario.</p>
+      <div class="excluded-list">
+        @for (row of excludedRows; track row.storeId) {
+          <div class="excluded-row">
+            <span>Store {{ row.storeId }} · {{ row.signalLabel }}</span>
+            <button mat-stroked-button type="button" (click)="restoreExcluded(row.storeId)">
+              Restore
+            </button>
+          </div>
+        }
+      </div>
+    </section>
+  }
+
+  <app-monitoring-plan-actual-lens
+    [metricId]="data.metricId"
+    [insights]="data.insights"
+    [metricInsights]="data.metricInsights"
+    [planResult]="data.planResult"
+    [storeActualByMetricPeriod]="data.storeActualByMetricPeriod"
+    [storeId]="data.storeId"
+    [hidePicker]="true"
+    [draftLast]="lensDraftLast"
+  />
+
+  @if (table) {
+    <section class="section">
+      <h3 class="section-title">Estimate vs actual</h3>
+      <p class="section-caption">
+        View mode {{ viewMode }}.
+        @if (viewMode === 'diff') {
+          The estimate Δ row shows preview minus base at each month.
+        } @else if (viewMode === 'preview') {
+          Last-month estimate uses the sandbox draft.
+        } @else {
+          Original plan only.
+        }
+      </p>
+      <div class="table-wrap">
+        <table class="monitoring-table plan-actual-table">
+          <thead>
+            <tr>
+              <th></th>
+              @for (column of table.columns; track column.year + '-' + column.month) {
+                <th [class.as-of-col]="column.isAsOf">{{ column.label }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>estimate</th>
+              @for (value of table.estimate; track $index) {
+                <td>
+                  @if (viewMode !== 'base' && lastEstimateIndex === $index && value != null) {
+                    <input
+                      type="number"
+                      class="draft-input"
+                      [value]="value"
+                      [attr.step]="metricInputStep(metric)"
+                      (change)="onDraftInput($event)"
+                    />
+                  } @else {
+                    {{ formatMetricValue(value, metric) }}
+                  }
+                </td>
+              }
+            </tr>
+            @if (estimateDiffRow; as diffs) {
+              <tr class="diff-row">
+                <th>estimate Δ</th>
+                @for (value of diffs; track $index) {
+                  <td>{{ formatMetricValue(value, metric) }}</td>
+                }
+              </tr>
+            }
+            <tr>
+              <th>actual</th>
+              @for (value of table.actual; track $index) {
+                <td>{{ formatMetricValue(value, metric) }}</td>
+              }
+            </tr>
+            <tr>
+              <th>difference</th>
+              @for (value of table.difference; track $index) {
+                <td>{{ formatMetricValue(value, metric) }}</td>
+              }
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      @if (hasDraft) {
+        <div class="table-toolbar">
+          <button mat-stroked-button type="button" (click)="resetDraft()">Reset draft</button>
+        </div>
+      }
+
+      @if (scenarioPreview; as scenario) {
+        <section class="what-if">
+          <h4 class="section-title">Redistribution summary</h4>
+          <p class="section-caption">
+            Group even-split across the scenario. Sandbox only — not applied to the plan.
+          </p>
+          <p class="lens-body">
+            Total source delta {{ formatMetricValue(scenario.totalSourceDelta, metric) }}
+            · distributed {{ formatMetricValue(scenario.distributed, metric) }}
+            · leftover {{ formatMetricValue(scenario.unplaced, metric) }}
+          </p>
+          <p class="section-caption">
+            Pool: {{ poolSignalLabels(scenario) }} · {{ scenario.pool.length }} stores
+          </p>
+          @if (scenario.sources.length) {
+            <div class="table-wrap">
+              <table class="monitoring-table what-if-table">
+                <thead>
+                  <tr>
+                    <th>Source</th>
+                    <th>Original last</th>
+                    <th>Draft last</th>
+                    <th>Delta</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of scenario.sources; track row.storeId) {
+                    <tr>
+                      <td>{{ row.storeId }}</td>
+                      <td>{{ formatMetricValue(row.original, metric, 3) }}</td>
+                      <td>{{ formatMetricValue(row.draft, metric, 3) }}</td>
+                      <td>{{ formatMetricValue(row.appliedDelta, metric, 3) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          @if (scenario.pool.length) {
+            <div class="table-wrap">
+              <table class="monitoring-table what-if-table">
+                <thead>
+                  <tr>
+                    <th>Receiver</th>
+                    <th>Original last</th>
+                    <th>Draft last</th>
+                    <th>Delta</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of scenario.pool; track row.storeId) {
+                    <tr>
+                      <td>{{ row.storeId }}</td>
+                      <td>{{ formatMetricValue(row.original, metric, 3) }}</td>
+                      <td>{{ formatMetricValue(row.draft, metric, 3) }}</td>
+                      <td>{{ formatMetricValue(row.appliedDelta, metric, 3) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="empty-hint">No counterpart stores to take this shift.</p>
+          }
+        </section>
+      } @else {
+        @if (whatIfPreview; as whatIf) {
+          <section class="what-if">
+            <h4 class="section-title">What-if rebalance</h4>
+            <p class="section-caption">
+              Single-store preview before applying to the scenario.
+            </p>
+            <p class="lens-body">
+              Distributed {{ formatMetricValue(whatIf.distributed, metric) }}
+              · leftover {{ formatMetricValue(whatIf.unplaced, metric) }}
+            </p>
+            <p class="section-caption">
+              Pool: {{ poolSignalLabels(whatIf) }} · {{ whatIf.pool.length }} stores
+            </p>
+            @if (whatIf.pool.length) {
+              <div class="table-wrap">
+                <table class="monitoring-table what-if-table">
+                  <thead>
+                    <tr>
+                      <th>Store</th>
+                      <th>Original last</th>
+                      <th>Draft last</th>
+                      <th>Delta</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of whatIf.pool; track row.storeId) {
+                      <tr>
+                        <td>{{ row.storeId }}</td>
+                        <td>{{ formatMetricValue(row.original, metric, 3) }}</td>
+                        <td>{{ formatMetricValue(row.draft, metric, 3) }}</td>
+                        <td>{{ formatMetricValue(row.appliedDelta, metric, 3) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="empty-hint">No counterpart stores to take this shift.</p>
+            }
+          </section>
+        }
+      }
+    </section>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-stroked-button type="button" (click)="resetScenario()">Reset scenario</button>
+  @if (hasPreview) {
+    <button mat-stroked-button type="button" (click)="clearPreview()">Clear preview</button>
+  }
+  <button mat-flat-button type="button" [disabled]="!hasDraft" (click)="preview()">
+    Preview redistribution
+  </button>
+  <button mat-stroked-button type="button" (click)="close()">Close</button>
+</mat-dialog-actions>

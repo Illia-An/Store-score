@@ -205,7 +205,35 @@ describe('MonitoringVersion3Component', () => {
     expect(detailRows.length).toBe(1);
     expect(detailRows[0].textContent).toContain('10');
     expect(detailRows[0].textContent).not.toContain('11');
+    const detailHead = fixture.nativeElement.querySelector(
+      'table.store-detail-table',
+    ) as HTMLTableElement;
+    expect(detailHead.textContent).toContain('Actual vs own plan at as-of. Positive = better than plan.');
+    expect(detailHead.textContent).toContain('Not the signal.');
+    expect(detailHead.textContent).toContain('Status vs own plan');
     expect(fixture.nativeElement.querySelector('select')).toBeNull();
+  });
+
+  it('collapses plan vs actual on a second click of the same store chip', () => {
+    const ahead = Array.from(
+      fixture.nativeElement.querySelectorAll('.legend-btn') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.includes('Ahead of plan (1)'));
+    ahead!.click();
+    fixture.detectChanges();
+    const chip = Array.from(
+      fixture.nativeElement.querySelectorAll('.store-chip') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.trim() === '10');
+    chip!.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-monitoring-plan-actual-lens')).not.toBeNull();
+
+    chip!.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-monitoring-plan-actual-lens')).toBeNull();
+    expect(fixture.nativeElement.querySelector('table.plan-actual-table')).toBeNull();
+    expect(fixture.nativeElement.querySelector('table.store-detail-table')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Ahead of plan');
+    expect(fixture.nativeElement.textContent).toContain('1 stores');
   });
 
   it('edits last-month estimate in a sandbox and even-splits onto the counterpart pool', () => {

@@ -10,6 +10,7 @@ are converted to ``targets`` / shared params internally.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -272,7 +273,7 @@ class PlanResponse(BaseModel):
 
 
 class PlanSaveResponse(BaseModel):
-    """Result of UPSERT into ``storeDetail.dbo.TargetsByMetrics``."""
+    """Result of UPSERT into TargetsByMetrics plus the new PlanRun snapshot id."""
 
     rows_written: int
     metric_types: list[str]
@@ -280,6 +281,7 @@ class PlanSaveResponse(BaseModel):
     reference_year: int
     reference_month: int
     n_months: int
+    plan_run_id: int | None = None
 
 
 class PlanSaveMetricPayload(BaseModel):
@@ -289,20 +291,27 @@ class PlanSaveMetricPayload(BaseModel):
         min_length=1,
         description="Calendar-labeled store projections from the last plan run(s).",
     )
+    target: float
+    current_chain: float
+    required_change: float
+    final_chain: float
+    feasible: bool
 
 
 class PlanSaveCachedRequest(BaseModel):
     """Persist already-computed multi-metric plan cache (UI ``multiMetricResult``).
 
     Does **not** re-run the planner. Saves every metric present in ``metrics``.
+    Writes the current-plan vitrine and a PlanRun snapshot (knobs + KPI totals).
     """
 
     reference_year: int = Field(ge=2000)
     reference_month: int = Field(ge=1, le=12)
     n_months: int = Field(ge=1, le=60)
+    params: SharedParamsModel
     metrics: dict[str, PlanSaveMetricPayload] = Field(
         min_length=1,
-        description="metric_id → projections from merged client plan cache.",
+        description="metric_id → projections and chain totals from the client plan cache.",
     )
 
     @model_validator(mode="after")
@@ -311,3 +320,21 @@ class PlanSaveCachedRequest(BaseModel):
         if unknown:
             raise ValueError(f"Unknown metric id(s) in save payload: {unknown}")
         return self
+
+
+class PlanLatestSnapshot(BaseModel):
+    """Last saved planner run reconstructed into the UI plan cache shape."""
+
+    plan_run_id: int
+    saved_at: datetime
+    reference_year: int
+    reference_month: int
+    n_months: int
+    params: SharedParamsModel
+    metrics: dict[str, MetricPlanResponse]
+
+
+class PlanLatestResponse(BaseModel):
+    """Empty ``plan`` means nothing has been saved yet."""
+
+    plan: PlanLatestSnapshot | None = None

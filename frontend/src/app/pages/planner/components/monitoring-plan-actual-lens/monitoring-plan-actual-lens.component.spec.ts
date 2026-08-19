@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { fivePercentPlanResult } from '../testing/visualization.fixtures';
+import { fivePercentPlanResult, ttsPlanResult } from '../testing/visualization.fixtures';
 import { MonitoringPlanActualLensComponent } from './monitoring-plan-actual-lens.component';
 
 describe('MonitoringPlanActualLensComponent', () => {
@@ -68,7 +68,47 @@ describe('MonitoringPlanActualLensComponent', () => {
     expect(fixture.nativeElement.querySelector('svg.gap-chart')).not.toBeNull();
     expect(fixture.nativeElement.querySelectorAll('circle.plan-point').length).toBeGreaterThan(0);
     expect(fixture.nativeElement.querySelector('line.gap-connector')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('line.gap-connector').style.stroke).toBe('rgb(198, 40, 40)');
     expect(fixture.componentInstance.activeStoreId).toBe(1);
+  });
+
+  it('colors a TTS gap green when actual minutes are below plan', () => {
+    fixture.componentInstance.metricId = 'tts';
+    fixture.componentInstance.planResult = ttsPlanResult;
+    fixture.componentInstance.metricInsights = {
+      ...fixture.componentInstance.metricInsights!,
+      stores: [
+        {
+          store_id: 1,
+          latest: {
+            planned: 6.0,
+            actual: 5.0,
+            deviation: 1.0,
+            trend_deviation: 0,
+            trend_months_used: 3,
+            outside_band: false,
+            severity: 0,
+          },
+          merit: null,
+          signal: 'ahead_of_plan',
+        },
+      ],
+      rankings: {
+        best_on_plan: [1],
+        worst_on_plan: [],
+        top_contributors: [],
+        top_detractors: [],
+      },
+    };
+    fixture.componentInstance.insights = {
+      ...fixture.componentInstance.insights!,
+      metrics: { tts: fixture.componentInstance.metricInsights },
+    };
+    fixture.detectChanges();
+
+    const connector = fixture.nativeElement.querySelector('line.gap-connector') as SVGLineElement;
+    expect(connector).not.toBeNull();
+    expect(connector.style.stroke).toBe('rgb(46, 125, 50)');
   });
 
   it('uses storeId input and hides the picker', () => {

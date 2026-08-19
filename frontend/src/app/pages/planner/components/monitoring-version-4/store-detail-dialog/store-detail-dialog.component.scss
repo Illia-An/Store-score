@@ -1,0 +1,267 @@
+.dialog-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.dialog-metric-label {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.dialog-content {
+  min-width: min(90vw, 700px);
+  max-width: 860px;
+  padding-top: 0.5rem;
+}
+
+.section {
+  margin-top: 1.25rem;
+}
+
+.section:first-child {
+  margin-top: 0;
+}
+
+.section-title {
+  margin: 0 0 0.2rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.section-caption {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.lens-body {
+  margin: 0.65rem 0 0.35rem;
+  font-weight: 600;
+}
+
+.scenario-list,
+.store-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.scenario-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.store-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  background: #fff;
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.store-chip.active {
+  border-color: #1565c0;
+  box-shadow: inset 0 0 0 1px #1565c0;
+}
+
+.current-badge {
+  color: #1565c0;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.scenario-remove {
+  min-width: 0;
+}
+
+.scenario-caption {
+  margin-top: 0.7rem;
+  margin-bottom: 0.3rem;
+}
+
+.list-scroll-panel {
+  max-height: 5.5rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0.25rem 0.35rem 0.25rem 0;
+  margin-right: -0.35rem;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.02);
+}
+
+.store-chips-compact {
+  gap: 0.3rem;
+}
+
+.store-chip-compact {
+  min-width: 2rem;
+  justify-content: center;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.72rem;
+  line-height: 1.3;
+  border-radius: 4px;
+}
+
+.store-chip-compact.excluded {
+  opacity: 0.45;
+  border-style: dashed;
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.store-chip-compact.source-only {
+  border-color: #e65100;
+}
+
+.scenario-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.scenario-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  font-size: 0.78rem;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.view-mode-toggle {
+  display: inline-flex;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.view-mode-btn {
+  border: 0;
+  background: #fff;
+  padding: 0.25rem 0.65rem;
+  font: inherit;
+  font-size: 0.75rem;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+
+.view-mode-btn.active {
+  background: #e3f2fd;
+  color: #1565c0;
+  font-weight: 600;
+}
+
+.pool-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.5rem;
+}
+
+.counterpart-list,
+.excluded-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.excluded-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.82rem;
+}
+
+.signal-tag {
+  color: rgba(0, 0, 0, 0.55);
+  font-size: 0.75rem;
+}
+
+.source-only-badge {
+  color: #e65100;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.diff-row th,
+.diff-row td {
+  color: #1565c0;
+  font-weight: 600;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.monitoring-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.monitoring-table th,
+.monitoring-table td {
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.plan-actual-table th,
+.plan-actual-table td {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.plan-actual-table th:first-child,
+.plan-actual-table td:first-child {
+  text-align: left;
+}
+
+.plan-actual-table .as-of-col {
+  font-weight: 600;
+}
+
+.draft-input {
+  width: 5.8rem;
+  padding: 0.15rem 0.3rem;
+  font: inherit;
+  text-align: right;
+}
+
+.table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 0.4rem;
+}
+
+.what-if {
+  margin-top: 0.75rem;
+}
+
+.what-if-table th,
+.what-if-table td {
+  text-align: right;
+}
+
+.what-if-table th:first-child,
+.what-if-table td:first-child {
+  text-align: left;
+}
+
+.empty-hint {
+  color: var(--mat-sys-on-surface-variant, #666);
+  margin: 0.5rem 0;
+  font-size: 0.85rem;
+}

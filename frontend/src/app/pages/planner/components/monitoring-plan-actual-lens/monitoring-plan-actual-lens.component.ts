@@ -2,9 +2,11 @@ import { Component, Input } from '@angular/core';
 
 import { formatMetricValue, getMetricConfig } from '../../../../core/models/metric.config';
 import {
+  applyDraftLastMonthToGapModel,
   buildMonitoringGapStoreOptions,
   buildMonitoringPlanActualGapModel,
   MetricMonitoringInsights,
+  monitoringDeviationFill,
   MonitoringGapStoreOption,
   MonitoringInsightsResponse,
   MonitoringPlanActualGapModel,
@@ -41,8 +43,10 @@ export class MonitoringPlanActualLensComponent {
   /** When set, shows this store instead of the ranking picker default. */
   @Input() storeId: number | null = null;
   @Input() hidePicker = false;
+  @Input() draftLast: number | null = null;
 
   readonly formatMetricValue = formatMetricValue;
+  readonly monitoringDeviationFill = monitoringDeviationFill;
   readonly layout: ChartLayout = {
     width: 640,
     height: 220,
@@ -80,13 +84,18 @@ export class MonitoringPlanActualLensComponent {
     if (this.activeStoreId == null) {
       return null;
     }
-    return buildMonitoringPlanActualGapModel(
+    const base = buildMonitoringPlanActualGapModel(
       this.planResult,
       this.activeStoreId,
       this.insights,
       this.metricId,
       this.actualByPeriod,
     );
+    if (!base) {
+      return null;
+    }
+    const direction = this.planResult?.direction ?? 'higher_is_better';
+    return applyDraftLastMonthToGapModel(base, this.draftLast, direction);
   }
 
   onStoreChange(event: Event): void {

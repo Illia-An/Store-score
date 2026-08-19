@@ -75,11 +75,9 @@
 }
 
 .gap-connector {
-  stroke: #c62828;
   stroke-width: 2;
 }
 
-.gap-label,
 .axis-tick,
 .axis-label {
   font-size: 10px;
@@ -87,7 +85,7 @@
 }
 
 .gap-label {
-  fill: #c62828;
+  font-size: 10px;
   font-weight: 600;
 }
 

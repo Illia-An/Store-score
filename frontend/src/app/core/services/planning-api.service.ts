@@ -15,9 +15,12 @@ import {
   MultiMetricPlanResult,
   parseContentDispositionFilename,
   PlanExportResponse,
+  PlanLatestResponse,
   PlanRequest,
   PlanResponse,
+  PlanSaveResponse,
   ReferencePeriods,
+  SharedPlanParams,
 } from '../models/planning.models';
 
 @Injectable({ providedIn: 'root' })
@@ -64,36 +67,44 @@ export class PlanningApiService {
   }
 
   /**
-   * UPSERT already-computed plan cache into storeDetail.dbo.TargetsByMetrics.
+   * UPSERT the current-plan vitrine and INSERT a PlanRun snapshot.
    * Sends every metric present in ``multiMetricResult`` (no planner re-run).
    */
-  saveMultiMetricPlan(cached: MultiMetricPlanResult): Observable<{
-    rows_written: number;
-    metric_types: string[];
-    store_count: number;
-    reference_year: number;
-    reference_month: number;
-    n_months: number;
-  }> {
+  saveMultiMetricPlan(
+    cached: MultiMetricPlanResult,
+    params: SharedPlanParams,
+  ): Observable<PlanSaveResponse> {
     const body = {
       reference_year: cached.reference_year,
       reference_month: cached.reference_month,
       n_months: cached.n_months,
+      params: {
+        priority_power: params.priority_power,
+        trajectory: params.trajectory,
+        power: params.power,
+        growth_factor: params.growth_factor,
+        max_monthly_improve: params.max_monthly_improve,
+      },
       metrics: Object.fromEntries(
         Object.entries(cached.metrics).map(([metricId, plan]) => [
           metricId,
-          { projections: plan.projections },
+          {
+            projections: plan.projections,
+            target: plan.target,
+            current_chain: plan.current_chain,
+            required_change: plan.required_change,
+            final_chain: plan.final_chain,
+            feasible: plan.feasible,
+          },
         ]),
       ),
     };
-    return this.http.post<{
-      rows_written: number;
-      metric_types: string[];
-      store_count: number;
-      reference_year: number;
-      reference_month: number;
-      n_months: number;
-    }>(`${this.baseUrl}/plans/save`, body);
+    return this.http.post<PlanSaveResponse>(`${this.baseUrl}/plans/save`, body);
+  }
+
+  /** Last saved run, or ``{ plan: null }`` when none exists. */
+  getLatestPlan(): Observable<PlanLatestResponse> {
+    return this.http.get<PlanLatestResponse>(`${this.baseUrl}/plans/latest`);
   }
 
   /** Export plan workbook — Excel formatting is server-side only. */

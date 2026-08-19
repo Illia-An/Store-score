@@ -231,6 +231,23 @@ export function monitoringSignalFill(signal: MonitoringSignal): string {
   return SIGNAL_FILL[signal] ?? '#757575';
 }
 
+/**
+ * Color for a signed deviation (positive = better than plan, any metric direction).
+ * Matches signal fills: green / red / blue.
+ */
+export function monitoringDeviationFill(deviation: number | null | undefined): string {
+  if (deviation == null || !Number.isFinite(deviation)) {
+    return monitoringSignalFill('on_plan');
+  }
+  if (deviation > 1e-9) {
+    return monitoringSignalFill('ahead_of_plan');
+  }
+  if (deviation < -1e-9) {
+    return monitoringSignalFill('behind_plan');
+  }
+  return monitoringSignalFill('on_plan');
+}
+
 export function buildMonitoringScatterPoints(stores: StoreMonitoringRow[]): MonitoringScatterPoint[] {
   return stores
     .filter((row) => row.latest != null)
@@ -531,6 +548,40 @@ export function buildMonitoringPlanActualGapModel(
   };
 }
 
+/** Overlay a sandbox last planned point without mutating the source gap model. */
+export function applyDraftLastMonthToGapModel(
+  model: MonitoringPlanActualGapModel,
+  draftLast: number | null | undefined,
+  direction: MetricDirection,
+): MonitoringPlanActualGapModel {
+  if (draftLast == null || !Number.isFinite(draftLast)) {
+    return model;
+  }
+  let lastIndex = -1;
+  for (let index = model.points.length - 1; index >= 0; index--) {
+    if (model.points[index].planned != null && Number.isFinite(model.points[index].planned)) {
+      lastIndex = index;
+      break;
+    }
+  }
+  if (lastIndex < 0) {
+    return model;
+  }
+
+  const points = [...model.points];
+  const updatedPoint = { ...points[lastIndex], planned: draftLast };
+  points[lastIndex] = updatedPoint;
+  const isAsOfPoint = model.asOfIndex === lastIndex;
+  return {
+    ...model,
+    points,
+    plannedAtAsOf: isAsOfPoint ? draftLast : model.plannedAtAsOf,
+    deviation: isAsOfPoint
+      ? directionAwareDeviation(model.actualAtAsOf, draftLast, direction)
+      : model.deviation,
+  };
+}
+
 /** Signed deviation from plan (positive = better than planned). Mirrors backend. */
 export function directionAwareDeviation(
   actual: number | null | undefined,
@@ -716,37 +767,72 @@ export interface WhatIfEvenSplitPreview {
 
 const WHAT_IF_EPS = 1e-9;
 
-/**
- * Sandbox even-split: keep chain last-month total by offsetting the selected
- * store's raw-score delta across the counterpart signal mix. Does not mutate plan.
- */
-export function previewWhatIfEvenSplit(args: {
-  selectedStoreId: number;
-  selectedSignal: MonitoringSignal;
-  selectedDeviation: number | null;
-  proposedLast: number;
-  stores: StoreMonitoringRow[];
-  scores: Record<number, StorePeriodScores>;
-  knobs: MetricBoundKnobs;
-}): WhatIfEvenSplitPreview | null {
-  const selectedScores = args.scores[args.selectedStoreId];
-  if (!selectedScores) {
-    return null;
+export type SandboxViewMode = 'base' | 'preview' | 'diff';
+
+/** Frontend-only sandbox scenario state for one KPI (not persisted to backend). */
+export interface MetricSandboxScenario {
+  sourceDrafts: Record<number, number>;
+  excludedStoreIds: number[];
+  sourceOnlyStoreIds: number[];
+  viewMode: SandboxViewMode;
+  previewedSourceIds: number[];
+  previewShiftsByStore: Record<number, number>;
+}
+
+export function emptyMetricSandboxScenario(): MetricSandboxScenario {
+  return {
+    sourceDrafts: {},
+    excludedStoreIds: [],
+    sourceOnlyStoreIds: [],
+    viewMode: 'preview',
+    previewedSourceIds: [],
+    previewShiftsByStore: {},
+  };
+}
+
+export interface ScenarioEvenSplitPreview {
+  sources: WhatIfStorePreview[];
+  poolSignals: MonitoringSignal[];
+  pool: WhatIfStorePreview[];
+  totalSourceDelta: number;
+  distributed: number;
+  unplaced: number;
+}
+
+function isStoreEligibleForPool(
+  row: StoreMonitoringRow,
+  args: {
+    poolSignals: MonitoringSignal[];
+    scores: Record<number, StorePeriodScores>;
+    excludedStoreIds: number[];
+    sourceOnlyStoreIds: number[];
+    sourceStoreIds: number[];
+  },
+): boolean {
+  if (row.signal === 'insufficient_history' || args.scores[row.store_id] == null) {
+    return false;
   }
+  if (!args.poolSignals.includes(row.signal)) {
+    return false;
+  }
+  if (args.excludedStoreIds.includes(row.store_id)) {
+    return false;
+  }
+  if (args.sourceOnlyStoreIds.includes(row.store_id)) {
+    return false;
+  }
+  if (args.sourceStoreIds.includes(row.store_id)) {
+    return false;
+  }
+  return true;
+}
 
-  const draft = clipPlanScore(args.proposedLast, selectedScores.previous, args.knobs);
-  const original = selectedScores.last;
-  const rawDelta = draft - original;
-  const poolSignals = rebalanceCounterpartSignals(args.selectedSignal, args.selectedDeviation);
-  const poolRows = args.stores.filter(
-    (row) =>
-      row.store_id !== args.selectedStoreId &&
-      row.signal !== 'insufficient_history' &&
-      poolSignals.includes(row.signal) &&
-      args.scores[row.store_id] != null,
-  );
-
-  let remaining = -rawDelta;
+function distributeEvenSplitAcrossPool(
+  remaining: number,
+  poolRows: StoreMonitoringRow[],
+  scores: Record<number, StorePeriodScores>,
+  knobs: MetricBoundKnobs,
+): { assigned: Map<number, number>; remaining: number } {
   const assigned = new Map<number, number>();
   let open = [...poolRows];
 
@@ -754,11 +840,11 @@ export function previewWhatIfEvenSplit(args: {
     const share = remaining / open.length;
     const nextOpen: StoreMonitoringRow[] = [];
     for (const row of open) {
-      const series = args.scores[row.store_id];
+      const series = scores[row.store_id];
       const already = assigned.get(row.store_id) ?? 0;
       const current = series.last + already;
       const target = current + share;
-      const clipped = clipPlanScore(target, series.previous, args.knobs);
+      const clipped = clipPlanScore(target, series.previous, knobs);
       const step = clipped - current;
       assigned.set(row.store_id, already + step);
       remaining -= step;
@@ -771,6 +857,77 @@ export function previewWhatIfEvenSplit(args: {
     }
     open = nextOpen;
   }
+
+  return { assigned, remaining };
+}
+
+/** Counterpart pool rows for a focused source store and optional scenario exclusions. */
+export function buildCounterpartPoolRows(args: {
+  focusedStoreId: number;
+  focusedSignal: MonitoringSignal;
+  focusedDeviation: number | null;
+  stores: StoreMonitoringRow[];
+  scores: Record<number, StorePeriodScores>;
+  excludedStoreIds?: number[];
+  sourceOnlyStoreIds?: number[];
+  sourceStoreIds?: number[];
+}): { poolSignals: MonitoringSignal[]; rows: StoreMonitoringRow[] } {
+  const poolSignals = rebalanceCounterpartSignals(args.focusedSignal, args.focusedDeviation);
+  const sourceStoreIds = args.sourceStoreIds ?? [args.focusedStoreId];
+  const rows = args.stores.filter((row) =>
+    isStoreEligibleForPool(row, {
+      poolSignals,
+      scores: args.scores,
+      excludedStoreIds: args.excludedStoreIds ?? [],
+      sourceOnlyStoreIds: args.sourceOnlyStoreIds ?? [],
+      sourceStoreIds,
+    }),
+  );
+  return { poolSignals, rows };
+}
+
+/**
+ * Sandbox even-split: keep chain last-month total by offsetting the selected
+ * store's raw-score delta across the counterpart signal mix. Does not mutate plan.
+ */
+export function previewWhatIfEvenSplit(args: {
+  selectedStoreId: number;
+  selectedSignal: MonitoringSignal;
+  selectedDeviation: number | null;
+  proposedLast: number;
+  stores: StoreMonitoringRow[];
+  scores: Record<number, StorePeriodScores>;
+  knobs: MetricBoundKnobs;
+  excludedStoreIds?: number[];
+  sourceOnlyStoreIds?: number[];
+}): WhatIfEvenSplitPreview | null {
+  const selectedScores = args.scores[args.selectedStoreId];
+  if (!selectedScores) {
+    return null;
+  }
+
+  const draft = clipPlanScore(args.proposedLast, selectedScores.previous, args.knobs);
+  const original = selectedScores.last;
+  const rawDelta = draft - original;
+  const { poolSignals, rows: poolRows } = buildCounterpartPoolRows({
+    focusedStoreId: args.selectedStoreId,
+    focusedSignal: args.selectedSignal,
+    focusedDeviation: args.selectedDeviation,
+    stores: args.stores,
+    scores: args.scores,
+    excludedStoreIds: args.excludedStoreIds,
+    sourceOnlyStoreIds: args.sourceOnlyStoreIds,
+    sourceStoreIds: [args.selectedStoreId],
+  });
+
+  let remaining = -rawDelta;
+  const { assigned, remaining: leftover } = distributeEvenSplitAcrossPool(
+    remaining,
+    poolRows,
+    args.scores,
+    args.knobs,
+  );
+  remaining = leftover;
 
   const pool: WhatIfStorePreview[] = poolRows.map((row) => {
     const originalLast = args.scores[row.store_id].last;
@@ -792,6 +949,97 @@ export function previewWhatIfEvenSplit(args: {
     poolSignals,
     pool,
     distributed: Math.abs(-rawDelta - remaining),
+    unplaced: Math.abs(remaining),
+  };
+}
+
+/**
+ * Group sandbox even-split across multiple source stores for one KPI scenario.
+ * Sums source deltas, distributes across the union counterpart pool.
+ */
+export function previewScenarioEvenSplit(args: {
+  sourceDrafts: Record<number, number>;
+  previewedSourceIds: number[];
+  stores: StoreMonitoringRow[];
+  scores: Record<number, StorePeriodScores>;
+  knobs: MetricBoundKnobs;
+  excludedStoreIds?: number[];
+  sourceOnlyStoreIds?: number[];
+}): ScenarioEvenSplitPreview | null {
+  const sourceStoreIds = args.previewedSourceIds.filter((storeId) => args.sourceDrafts[storeId] != null);
+  if (!sourceStoreIds.length) {
+    return null;
+  }
+
+  const sources: WhatIfStorePreview[] = [];
+  const poolSignalSet = new Set<MonitoringSignal>();
+  let totalSourceDelta = 0;
+
+  for (const storeId of sourceStoreIds) {
+    const row = args.stores.find((item) => item.store_id === storeId);
+    const series = args.scores[storeId];
+    const proposedLast = args.sourceDrafts[storeId];
+    if (!row || !series || proposedLast == null) {
+      continue;
+    }
+    const draft = clipPlanScore(proposedLast, series.previous, args.knobs);
+    const original = series.last;
+    const appliedDelta = draft - original;
+    totalSourceDelta += appliedDelta;
+    sources.push({
+      storeId,
+      signal: row.signal,
+      original,
+      draft,
+      appliedDelta,
+    });
+    for (const signal of rebalanceCounterpartSignals(row.signal, row.latest?.deviation ?? null)) {
+      poolSignalSet.add(signal);
+    }
+  }
+
+  if (!sources.length) {
+    return null;
+  }
+
+  const poolSignals = [...poolSignalSet];
+  const poolRows = args.stores.filter((row) =>
+    isStoreEligibleForPool(row, {
+      poolSignals,
+      scores: args.scores,
+      excludedStoreIds: args.excludedStoreIds ?? [],
+      sourceOnlyStoreIds: args.sourceOnlyStoreIds ?? [],
+      sourceStoreIds,
+    }),
+  );
+
+  let remaining = -totalSourceDelta;
+  const { assigned, remaining: leftover } = distributeEvenSplitAcrossPool(
+    remaining,
+    poolRows,
+    args.scores,
+    args.knobs,
+  );
+  remaining = leftover;
+
+  const pool: WhatIfStorePreview[] = poolRows.map((row) => {
+    const originalLast = args.scores[row.store_id].last;
+    const appliedDelta = assigned.get(row.store_id) ?? 0;
+    return {
+      storeId: row.store_id,
+      signal: row.signal,
+      original: originalLast,
+      draft: originalLast + appliedDelta,
+      appliedDelta,
+    };
+  });
+
+  return {
+    sources,
+    poolSignals,
+    pool,
+    totalSourceDelta,
+    distributed: Math.abs(-totalSourceDelta - remaining),
     unplaced: Math.abs(remaining),
   };
 }

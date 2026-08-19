@@ -180,6 +180,30 @@ export interface MultiMetricPlanResult {
   metrics: Record<string, MetricPlanResult>;
 }
 
+export interface PlanSaveResponse {
+  rows_written: number;
+  metric_types: string[];
+  store_count: number;
+  reference_year: number;
+  reference_month: number;
+  n_months: number;
+  plan_run_id?: number | null;
+}
+
+export interface PlanLatestSnapshot {
+  plan_run_id: number;
+  saved_at: string;
+  reference_year: number;
+  reference_month: number;
+  n_months: number;
+  params: SharedPlanParams;
+  metrics: Record<string, MetricPlanResult>;
+}
+
+export interface PlanLatestResponse {
+  plan: PlanLatestSnapshot | null;
+}
+
 /** Merge per-metric runs into one cached multi-metric result. */
 export function mergeMultiMetricPlanResults(
   existing: MultiMetricPlanResult | null,

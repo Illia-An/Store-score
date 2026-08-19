@@ -18,7 +18,9 @@ import {
   dottedViolinDots,
   kdeDensityAt,
   lastEstimateIndex,
+  monitoringDeviationFill,
   monitoringStoresHaveMerit,
+  previewScenarioEvenSplit,
   previewWhatIfEvenSplit,
   rebalanceCounterpartSignals,
   silvermanBandwidth,
@@ -74,6 +76,15 @@ describe('clampMonitoringTrendWindow', () => {
     expect(clampMonitoringTrendWindow(40)).toBe(24);
     expect(clampMonitoringTrendWindow(4.6)).toBe(5);
     expect(clampMonitoringTrendWindow(Number.NaN)).toBe(3);
+  });
+});
+
+describe('monitoringDeviationFill', () => {
+  it('maps signed deviation to better/worse/on-plan colors', () => {
+    expect(monitoringDeviationFill(0.5)).toBe('#2e7d32');
+    expect(monitoringDeviationFill(-0.5)).toBe('#c62828');
+    expect(monitoringDeviationFill(0)).toBe('#1565c0');
+    expect(monitoringDeviationFill(null)).toBe('#1565c0');
   });
 });
 
@@ -396,6 +407,51 @@ describe('what-if even split', () => {
     expect(preview!.pool[0].draft).toBe(76);
     expect(preview!.distributed).toBeCloseTo(5);
     expect(preview!.unplaced).toBeCloseTo(1);
+  });
+
+  it('honours excluded counterpart stores in even-split preview', () => {
+    const preview = previewWhatIfEvenSplit({
+      selectedStoreId: 10,
+      selectedSignal: 'ahead_of_plan',
+      selectedDeviation: 6,
+      proposedLast: 70,
+      stores: [
+        row(10, 'ahead_of_plan', 6),
+        row(11, 'behind_plan', -3),
+        row(12, 'behind_plan', -1),
+      ],
+      scores: {
+        10: { last: 72, previous: 70 },
+        11: { last: 71, previous: 72 },
+        12: { last: 70, previous: 70 },
+      },
+      knobs,
+      excludedStoreIds: [12],
+    });
+    expect(preview).not.toBeNull();
+    expect(preview!.pool.map((item) => item.storeId)).toEqual([11]);
+  });
+
+  it('previewScenarioEvenSplit distributes multiple source deltas across one pool', () => {
+    const preview = previewScenarioEvenSplit({
+      sourceDrafts: { 10: 70, 11: 73 },
+      previewedSourceIds: [10, 11],
+      stores: [
+        row(10, 'ahead_of_plan', 6),
+        row(11, 'behind_plan', -3),
+        row(12, 'on_plan', 0),
+      ],
+      scores: {
+        10: { last: 72, previous: 70 },
+        11: { last: 71, previous: 72 },
+        12: { last: 70, previous: 70 },
+      },
+      knobs,
+    });
+    expect(preview).not.toBeNull();
+    expect(preview!.sources.map((item) => item.storeId)).toEqual([10, 11]);
+    expect(preview!.totalSourceDelta).toBe(0);
+    expect(preview!.pool.length).toBeGreaterThan(0);
   });
 
   it('applyDraftLastMonthToTable overlays last estimate and difference', () => {

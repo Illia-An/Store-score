@@ -105,11 +105,13 @@ describe('PlannerComponent', () => {
       'getReferencePeriods',
       'getBaseline',
       'getAllMetricsBaseline',
+      'getLatestPlan',
       'runMultiMetricPlan',
       'exportMultiMetricPlan',
     ]);
 
     api.getReferencePeriods.and.returnValue(of(referencePeriods));
+    api.getLatestPlan.and.returnValue(of({ plan: null }));
     api.getBaseline.and.returnValue(of(fivePercentBaseline));
     api.getAllMetricsBaseline.and.returnValue(
       of({
@@ -166,6 +168,38 @@ describe('PlannerComponent', () => {
       expect(api.getAllMetricsBaseline).toHaveBeenCalledWith(2024, 2);
       expect(session.baseline).toEqual(fivePercentBaseline);
       expect(session.metricsOverview?.metrics['five_percent']?.value).toBe(70);
+    }));
+
+    it('hydrates last saved plan without clearing the snapshot on baseline load', fakeAsync(() => {
+      api.getLatestPlan.and.returnValue(
+        of({
+          plan: {
+            plan_run_id: 9,
+            saved_at: '2026-08-17T12:00:00Z',
+            reference_year: 2024,
+            reference_month: 1,
+            n_months: 6,
+            params: {
+              priority_power: 1.5,
+              trajectory: 'uniform',
+              power: 2,
+              growth_factor: 0.5,
+              max_monthly_improve: 4,
+            },
+            metrics: { five_percent: fivePercentPlanResult },
+          },
+        }),
+      );
+      api.getBaseline.calls.reset();
+      fixture.detectChanges();
+      tick();
+
+      expect(session.hasPlannedMetrics).toBeTrue();
+      expect(session.multiMetricResult?.metrics['five_percent'].target).toBe(75);
+      expect(session.referenceForm.value).toEqual({ year: 2024, month: 1 });
+      expect(session.plannerForm.value.priority_power).toBe(1.5);
+      expect(session.plannerForm.value.n_months).toBe(6);
+      expect(api.getBaseline).toHaveBeenCalledWith(2024, 1, 'five_percent');
     }));
   });
 

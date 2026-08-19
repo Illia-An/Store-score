@@ -5,10 +5,14 @@ from fastapi.responses import Response
 
 from api.dependencies import prepared_data_dependency
 from api.schemas.planning import (
+    MetricPlanResponse,
+    PlanLatestResponse,
+    PlanLatestSnapshot,
     PlanRequest,
     PlanResponse,
     PlanSaveCachedRequest,
     PlanSaveResponse,
+    SharedParamsModel,
 )
 from api.serializers import export_filename, serialize_multi_metric_plan_result
 from models.types import MultiMetricPlanResult, PreparedData, SharedPlanningParams
@@ -20,7 +24,9 @@ from services.export_service import (
 )
 from services.multi_metric_planning_service import run_multi_metric_planner
 from services.targets_save_service import (
-    CachedMetricProjections,
+    CachedMetricSave,
+    load_latest_plan_snapshot,
+    reconstruct_metric_payloads,
     save_cached_plan_targets,
 )
 router = APIRouter(prefix="/plans", tags=["plans"])
@@ -108,7 +114,8 @@ def export_plan(
     summary="Save cached plan estimates to TargetsByMetrics",
     description=(
         "UPSERTs store×metric×year×month rows from an already-computed plan cache "
-        "(UI ``multiMetricResult``) into ``storeDetail.dbo.TargetsByMetrics``. "
+        "(UI ``multiMetricResult``) into ``dbo.TargetsByMetrics``, and INSERTs a "
+        "PlanRun snapshot (knobs + KPI totals + estimates). "
         "Does not re-run the planner — every metric present in ``metrics`` is saved."
     ),
 )
@@ -117,13 +124,23 @@ def save_plan(
     prepared: PreparedData = Depends(prepared_data_dependency),
 ) -> PlanSaveResponse:
     cached = {
-        metric_id: CachedMetricProjections(projections=payload.projections)
+        metric_id: CachedMetricSave(
+            projections=payload.projections,
+            target=payload.target,
+            current_chain=payload.current_chain,
+            required_change=payload.required_change,
+            final_chain=payload.final_chain,
+            feasible=payload.feasible,
+        )
         for metric_id, payload in body.metrics.items()
     }
+    params = SharedPlanningParams(**body.params.model_dump())
     result = save_cached_plan_targets(
         metrics=cached,
         prepared=prepared,
         ref=(body.reference_year, body.reference_month),
+        n_months=body.n_months,
+        params=params,
     )
     return PlanSaveResponse(
         rows_written=result.rows_written,
@@ -132,4 +149,46 @@ def save_plan(
         reference_year=body.reference_year,
         reference_month=body.reference_month,
         n_months=body.n_months,
+        plan_run_id=result.plan_run_id,
+    )
+
+
+@router.get(
+    "/latest",
+    response_model=PlanLatestResponse,
+    summary="Load the last saved planner run",
+    description=(
+        "Returns the newest PlanRun snapshot reconstructed as ``multiMetricResult``. "
+        "``plan`` is null when nothing has been saved yet."
+    ),
+)
+def get_latest_plan() -> PlanLatestResponse:
+    snapshot = load_latest_plan_snapshot()
+    if snapshot is None:
+        return PlanLatestResponse(plan=None)
+    reconstructed = reconstruct_metric_payloads(snapshot)
+    metrics = {
+        metric_id: MetricPlanResponse.model_validate(payload)
+        for metric_id, payload in reconstructed.items()
+    }
+    if not metrics:
+        return PlanLatestResponse(plan=None)
+    return PlanLatestResponse(
+        plan=PlanLatestSnapshot(
+            plan_run_id=snapshot.plan_run_id,
+            saved_at=snapshot.saved_at,
+            reference_year=snapshot.reference_year,
+            reference_month=snapshot.reference_month,
+            n_months=snapshot.n_months,
+            params=SharedParamsModel.model_validate(
+                {
+                    "priority_power": snapshot.priority_power,
+                    "trajectory": snapshot.trajectory,
+                    "power": snapshot.power,
+                    "growth_factor": snapshot.growth_factor,
+                    "max_monthly_improve": snapshot.max_monthly_improve,
+                }
+            ),
+            metrics=metrics,
+        )
     )

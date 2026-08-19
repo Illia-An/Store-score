@@ -235,25 +235,40 @@
                   </button>
                 </div>
                 <div class="table-wrap">
-                  <table class="monitoring-table">
+                  <table class="monitoring-table store-detail-table">
                     <thead>
                       <tr>
-                        <th>
+                        <th title="Store ID. Click to load Plan vs actual.">
                           <button type="button" class="sort-btn" (click)="toggleSort('store_id')">
                             Store{{ sortMark('store_id') }}
                           </button>
+                          <span class="col-hint">Store ID. Click to load Plan vs actual.</span>
                         </th>
-                        <th>
+                        <th title="Actual vs own plan at as-of. Positive = better than plan.">
                           <button type="button" class="sort-btn" (click)="toggleSort('deviation')">
                             Deviation{{ sortMark('deviation') }}
                           </button>
+                          <span class="col-hint">Actual vs own plan at as-of. Positive = better than plan.</span>
                         </th>
-                        <th>
+                        <th
+                          title="Weighted contribution to chain movement from reference to as-of. Not the signal."
+                        >
                           <button type="button" class="sort-btn" (click)="toggleSort('merit')">
                             Merit{{ sortMark('merit') }}
                           </button>
+                          <span class="col-hint">
+                            Weighted contribution to chain movement from reference to as-of. Not the
+                            signal.
+                          </span>
                         </th>
-                        <th>Signal</th>
+                        <th
+                          title="Status vs own plan: ahead, on, behind, outside band, or short history."
+                        >
+                          Signal
+                          <span class="col-hint">
+                            Status vs own plan: ahead / on / behind / outside band / short history.
+                          </span>
+                        </th>
                       </tr>
                     </thead>
                     <tbody>

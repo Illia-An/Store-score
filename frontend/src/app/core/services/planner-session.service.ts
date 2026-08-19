@@ -33,6 +33,7 @@ import {
   MultiMetricBaselineResponse,
   MultiMetricPlanRequest,
   MultiMetricPlanResult,
+  PlanLatestSnapshot,
   ReferencePeriods,
   resolveDashboardPeriods,
 } from '../models/planning.models';
@@ -167,7 +168,7 @@ export class PlannerSessionService {
       });
     }
     if (!this.periodsLoadStarted) {
-      this.loadReferencePeriods();
+      this.loadReferencePeriods(true);
     }
   }
 
@@ -452,23 +453,82 @@ export class PlannerSessionService {
     }
   }
 
-  loadReferencePeriods(): void {
+  loadReferencePeriods(hydrateLatest = false): void {
     this.periodsLoadStarted = true;
     this.loadingPeriods = true;
     this.api
       .getReferencePeriods()
-      .pipe(
-        catchError((err) => PlanningApiService.toError$(err)),
-        finalize(() => (this.loadingPeriods = false)),
-      )
+      .pipe(catchError((err) => PlanningApiService.toError$(err)))
       .subscribe({
         next: (periods) => {
           this.periods = periods;
-          this.applyDefaultReferencePeriod(periods);
-          this.loadBaseline(true);
+          if (!hydrateLatest) {
+            this.applyDefaultReferencePeriod(periods);
+            this.loadBaseline(true);
+            this.loadingPeriods = false;
+            return;
+          }
+          this.hydrateLatestPlanOrDefault();
         },
-        error: (err: ApiError) => this.showError(err.message),
+        error: (err: ApiError) => {
+          this.loadingPeriods = false;
+          this.showError(err.message);
+        },
       });
+  }
+
+  private hydrateLatestPlanOrDefault(): void {
+    this.api
+      .getLatestPlan()
+      .pipe(
+        catchError(() => of({ plan: null })),
+        finalize(() => (this.loadingPeriods = false)),
+      )
+      .subscribe({
+        next: (envelope) => {
+          if (!envelope.plan) {
+            if (this.periods) {
+              this.applyDefaultReferencePeriod(this.periods);
+            }
+            this.loadBaseline(true);
+            return;
+          }
+          this.applySavedPlanSnapshot(envelope.plan);
+        },
+      });
+  }
+
+  private applySavedPlanSnapshot(snapshot: PlanLatestSnapshot): void {
+    this.referenceForm.patchValue(
+      { year: snapshot.reference_year, month: snapshot.reference_month },
+      { emitEvent: false },
+    );
+    this.plannerForm.patchValue(
+      {
+        n_months: snapshot.n_months,
+        priority_power: snapshot.params.priority_power,
+        trajectory: snapshot.params.trajectory,
+        power: snapshot.params.power,
+        growth_factor: snapshot.params.growth_factor,
+        ...(snapshot.params.max_monthly_improve != null
+          ? { max_monthly_improve: snapshot.params.max_monthly_improve }
+          : {}),
+      },
+      { emitEvent: false },
+    );
+    const selected = snapshot.metrics[this.selectedMetricId];
+    if (selected) {
+      this.plannerForm.controls.target_score.setValue(selected.target, { emitEvent: false });
+    }
+    this.multiMetricResult = {
+      reference_year: snapshot.reference_year,
+      reference_month: snapshot.reference_month,
+      n_months: snapshot.n_months,
+      metrics: snapshot.metrics,
+    };
+    this.ensureSelectedStoreId();
+    this.loadBaseline(false);
+    this.loadMonitoringInsights();
   }
 
   loadBaseline(clearPlanResults = true): void {
@@ -561,9 +621,16 @@ export class PlannerSessionService {
     if (!cached || Object.keys(cached.metrics).length === 0) {
       return;
     }
+    const form = this.plannerForm.getRawValue();
     this.savingPlan = true;
     this.api
-      .saveMultiMetricPlan(cached)
+      .saveMultiMetricPlan(cached, {
+        priority_power: form.priority_power!,
+        trajectory: form.trajectory!,
+        power: form.power!,
+        growth_factor: form.growth_factor!,
+        max_monthly_improve: form.max_monthly_improve!,
+      })
       .pipe(
         catchError((err) => PlanningApiService.toError$(err)),
         finalize(() => (this.savingPlan = false)),

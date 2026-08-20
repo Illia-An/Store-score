@@ -1,0 +1,326 @@
+<mat-card class="panel monitoring-card version-5">
+  <mat-card-header>
+    <mat-card-title>Plan monitoring (version_5)</mat-card-title>
+    <mat-card-subtitle>
+      Additive variants for review — does not replace the cards below
+    </mat-card-subtitle>
+  </mat-card-header>
+  <mat-card-content>
+    @if (hasPlan) {
+      <div class="toolbar-row">
+        <label class="trend-window">
+          Trend window (months)
+          <input
+            type="number"
+            class="trend-window-input"
+            [attr.min]="trendWindowMin"
+            [attr.max]="trendWindowMax"
+            step="1"
+            [value]="trendWindow"
+            [disabled]="loading"
+            (change)="onTrendWindowInput($event)"
+          />
+        </label>
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="!hasAnySandboxChanges()"
+          (click)="resetAllSandbox()"
+        >
+          Reset all sandbox
+        </button>
+      </div>
+      <p class="lens-caption">
+        Months of plan+actual used for each store's trend vs band ({{ trendWindowMin }}–{{ trendWindowMax }}).
+        Default 3. Lower = earlier and noisier; higher = later and stabler.
+      </p>
+    }
+    @if (loading) {
+      <div class="loading-inline"><mat-spinner diameter="28"></mat-spinner></div>
+    } @else if (!hasPlan) {
+      <p class="empty-hint">Run planner to enable monitoring.</p>
+    } @else if (!insights || !hasMonitoringEvaluation(insights)) {
+      <p class="empty-hint">No actuals yet for evaluation.</p>
+    } @else {
+      @for (block of metricBlocks(); track block.metricId) {
+        @let metric = getMetricConfig(block.metricId);
+        @let data = block.data;
+        @let previewSourceIds = previewSourceStoreIds(block.metricId);
+        <section class="metric-block">
+          <h3 class="metric-title">{{ metric.label }}</h3>
+          @if (previewSourceIds.length) {
+            <p class="lens-caption preview-status">
+              Sandbox preview active for {{ previewSourceIds.length }} source
+              {{ previewSourceIds.length === 1 ? 'store' : 'stores' }}:
+              {{ previewSourceIds.join(', ') }}. Dots show a temporary reallocation effect only.
+            </p>
+          }
+          @if (hasSandboxChanges(block.metricId)) {
+            <div class="metric-toolbar">
+              <button mat-stroked-button type="button" (click)="resetMetricSandbox(block.metricId)">
+                Reset {{ metric.label }} sandbox
+              </button>
+            </div>
+          }
+
+          <section class="lens">
+            <h4 class="lens-title">Signal mix</h4>
+            <p class="lens-caption">Click a color to list its stores. Click a store chip to open Plan vs actual.</p>
+            <div class="legend" aria-label="Signal mix">
+              @for (segment of signalMix(data); track segment.signal) {
+                <button
+                  type="button"
+                  class="legend-item legend-btn"
+                  [class.selected]="selectedSignal(block.metricId) === segment.signal"
+                  [disabled]="segment.count < 1"
+                  (click)="selectSignal(block.metricId, segment.signal, segment.count)"
+                >
+                  <i class="mark-fill" [style.background]="segment.fill"></i>
+                  {{ segment.label }} ({{ segment.count }})
+                </button>
+              }
+            </div>
+            <svg
+              class="mix-chart"
+              [attr.viewBox]="'0 0 ' + mixLayout.width + ' ' + mixLayout.height"
+              role="img"
+              aria-label="Signal mix"
+            >
+              @for (segment of mixSegments(data); track segment.signal) {
+                <rect
+                  class="mix-segment"
+                  [class.selected]="selectedSignal(block.metricId) === segment.signal"
+                  [attr.x]="segment.x"
+                  [attr.y]="mixLayout.padding.top"
+                  [attr.width]="segment.width"
+                  [attr.height]="mixLayout.height - mixLayout.padding.top - mixLayout.padding.bottom"
+                  [attr.fill]="segment.fill"
+                  role="button"
+                  tabindex="0"
+                  (click)="selectSignal(block.metricId, segment.signal, segment.count)"
+                  (keydown.enter)="selectSignal(block.metricId, segment.signal, segment.count)"
+                >
+                  <title>{{ segment.label }}: {{ segment.count }}</title>
+                </rect>
+              }
+            </svg>
+
+            @if (selectedSignal(block.metricId); as signal) {
+              <div class="signal-store-panel">
+                <p class="lens-body">
+                  {{ monitoringSignalLabel(signal) }}
+                  · {{ signalStores(data, block.metricId).length }} stores
+                </p>
+                @if (signalStores(data, block.metricId).length) {
+                  <div class="store-chips">
+                    @for (row of signalStores(data, block.metricId); track row.store_id) {
+                      <button
+                        type="button"
+                        class="store-chip"
+                        [class.has-draft]="hasDraftForStore(block.metricId, row.store_id)"
+                        (click)="openStoreDialog(block.metricId, row.store_id, data)"
+                      >
+                        {{ row.store_id }}
+                        @if (hasDraftForStore(block.metricId, row.store_id)) {
+                          <span class="draft-dot" title="Has sandbox draft"></span>
+                        }
+                      </button>
+                    }
+                  </div>
+                } @else {
+                  <p class="empty-hint">No stores in this signal.</p>
+                }
+              </div>
+            }
+          </section>
+
+          <section class="lens">
+            <h4 class="lens-title">Store detail</h4>
+            <p class="lens-caption">
+              Stores in the selected signal. Click a row to open Plan vs actual.
+            </p>
+            @if (selectedSignal(block.metricId)) {
+              <div class="table-toolbar">
+                <span>
+                  {{ visibleDetailRows(data, block.metricId).length }} of
+                  {{ signalStores(data, block.metricId).length }} stores
+                </span>
+                <button mat-stroked-button type="button" (click)="showAllRows = !showAllRows">
+                  {{ showAllRows ? 'Show 20' : 'Show all' }}
+                </button>
+              </div>
+              <div class="table-wrap">
+                <table class="monitoring-table store-detail-table">
+                  <thead>
+                    <tr>
+                      <th title="Store ID. Click to open Plan vs actual.">
+                        <button type="button" class="sort-btn" (click)="toggleSort('store_id')">
+                          Store{{ sortMark('store_id') }}
+                        </button>
+                        <span class="col-hint">Store ID. Click to open Plan vs actual.</span>
+                      </th>
+                      <th title="Actual vs own plan at as-of. Positive = better than plan.">
+                        <button type="button" class="sort-btn" (click)="toggleSort('deviation')">
+                          Deviation{{ sortMark('deviation') }}
+                        </button>
+                        <span class="col-hint">Actual vs own plan at as-of. Positive = better than plan.</span>
+                      </th>
+                      <th
+                        title="Weighted contribution to chain movement from reference to as-of. Not the signal."
+                      >
+                        <button type="button" class="sort-btn" (click)="toggleSort('merit')">
+                          Merit{{ sortMark('merit') }}
+                        </button>
+                        <span class="col-hint">
+                          Weighted contribution to chain movement from reference to as-of. Not the
+                          signal.
+                        </span>
+                      </th>
+                      <th
+                        title="Status vs own plan: ahead, on, behind, outside band, or short history."
+                      >
+                        Signal
+                        <span class="col-hint">
+                          Status vs own plan: ahead / on / behind / outside band / short history.
+                        </span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of visibleDetailRows(data, block.metricId); track row.store_id) {
+                      <tr
+                        class="clickable-row"
+                        [class.has-draft]="hasDraftForStore(block.metricId, row.store_id)"
+                        (click)="openStoreDialog(block.metricId, row.store_id, data)"
+                        (keydown.enter)="openStoreDialog(block.metricId, row.store_id, data)"
+                        tabindex="0"
+                      >
+                        <td>
+                          {{ row.store_id }}
+                          @if (hasDraftForStore(block.metricId, row.store_id)) {
+                            <span class="draft-dot" title="Has sandbox draft"></span>
+                          }
+                        </td>
+                        <td>{{ formatMetricValue(row.latest?.deviation ?? null, metric) }}</td>
+                        <td>{{ row.merit?.value ?? '—' }}</td>
+                        <td>
+                          <span class="signal-badge" [class]="monitoringSignalClass(row.signal)">
+                            {{ monitoringSignalLabel(row.signal) }}
+                          </span>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="empty-hint">Select a signal above to see stores.</p>
+            }
+          </section>
+
+          <section class="lens">
+            <h4 class="lens-title">Deviation vs merit</h4>
+            <p class="lens-caption">
+              One axis: deviation from plan (right = better). Store dots pile into a density
+              hill. Color is the store signal. Click a dot to open Plan vs actual.
+            </p>
+            @if (plottedStoresByMetric(block.metricId, data).length) {
+              <div class="legend" aria-label="Chart colors">
+                @for (item of legendItems(block.metricId, data); track item.key) {
+                  <span class="legend-item">
+                    <i [class]="'mark-' + item.mark" [style.color]="item.fill"></i>
+                    {{ item.label }}
+                  </span>
+                }
+              </div>
+              <svg
+                class="diagram-chart"
+                [attr.viewBox]="'0 0 ' + layout.width + ' ' + layout.height"
+                role="img"
+                aria-label="Deviation vs merit"
+              >
+                @for (guide of guidesForMetric(block.metricId, data, metric); track guide.kind) {
+                  <line
+                    class="guide-line"
+                    [class]="'guide-' + guide.kind"
+                    [attr.x1]="guide.x"
+                    [attr.y1]="plotTop()"
+                    [attr.x2]="guide.x"
+                    [attr.y2]="plotBottom()"
+                  >
+                    <title>{{ guide.label }}</title>
+                  </line>
+                }
+                @for (plotted of plottedStoresByMetric(block.metricId, data); track plotted.point.storeId) {
+                  <circle
+                    class="store-point"
+                    [class.has-draft]="hasDraftForStore(block.metricId, plotted.point.storeId)"
+                    [class.is-preview-affected]="hasPreviewForStore(block.metricId, plotted.point.storeId)"
+                    [attr.cx]="plotted.x"
+                    [attr.cy]="plotted.y"
+                    [attr.r]="storeRadius"
+                    [attr.fill]="monitoringSignalFill(plotted.point.signal)"
+                    role="button"
+                    tabindex="0"
+                    (click)="openStoreDialog(block.metricId, plotted.point.storeId, data)"
+                    (keydown.enter)="openStoreDialog(block.metricId, plotted.point.storeId, data)"
+                  >
+                    <title>{{
+                      storeTooltip(
+                        plotted.point,
+                        metric,
+                        previewShiftForStore(block.metricId, plotted.point.storeId)
+                      )
+                    }}</title>
+                  </circle>
+                }
+                @for (link of ghostPreviewLinks(block.metricId, data); track 'link-' + link.storeId) {
+                  <line
+                    class="ghost-link"
+                    [attr.x1]="link.x1"
+                    [attr.y1]="link.y1"
+                    [attr.x2]="link.x2"
+                    [attr.y2]="link.y2"
+                  />
+                }
+                @for (plotted of plottedGhostStoresByMetric(block.metricId, data); track 'ghost-' + plotted.point.storeId) {
+                  <circle
+                    class="store-point-ghost"
+                    [attr.cx]="plotted.x"
+                    [attr.cy]="plotted.y"
+                    [attr.r]="ghostRadius"
+                    fill="none"
+                  >
+                    <title>{{ ghostTooltip(plotted.point, metric) }}</title>
+                  </circle>
+                }
+                @for (tick of xTicksForMetric(block.metricId, data, metric); track tick.label) {
+                  <text
+                    class="axis-tick"
+                    [attr.x]="tick.x"
+                    [attr.y]="layout.height - 14"
+                    text-anchor="middle"
+                  >
+                    {{ tick.label }}
+                  </text>
+                }
+                <text
+                  class="axis-label"
+                  [attr.x]="layout.width / 2"
+                  [attr.y]="layout.height - 2"
+                  text-anchor="middle"
+                >
+                  Deviation from plan ({{ metric.unit }}) · n={{ scatterPoints(block.metricId, data).length }}
+                </text>
+              </svg>
+            } @else {
+              <p class="lens-hint">
+                Merit unavailable — diagram hidden so short-history stores are not plotted at 0.
+              </p>
+            }
+          </section>
+        </section>
+      }
+    }
+  </mat-card-content>
+</mat-card>

@@ -1,0 +1,170 @@
+<h2 mat-dialog-title class="dialog-title">
+  Sandbox scenario · Store {{ data.storeId }}
+  <span class="dialog-metric-label">· {{ metric.label }}</span>
+</h2>
+
+<mat-dialog-content class="dialog-content">
+  <p class="sandbox-hint">
+    Sandbox draft only — not the plan. Changes are not saved or applied to KPIs.
+  </p>
+
+  <section class="section">
+    <h3 class="section-title">Sources</h3>
+    @if (scenarioSourceStoreIds.length) {
+      <div class="source-chips">
+        @for (storeId of scenarioSourceStoreIds; track storeId) {
+          <button
+            type="button"
+            class="store-chip"
+            [class.active]="storeId === data.storeId"
+            (click)="openScenarioStore(storeId)"
+          >
+            Store {{ storeId }}
+            @if (storeId === data.storeId) {
+              <span class="current-badge">current</span>
+            }
+          </button>
+        }
+      </div>
+    } @else {
+      <p class="empty-hint">Store {{ data.storeId }} is the first source in this scenario.</p>
+    }
+  </section>
+
+  <section class="section last-month-row">
+    <h3 class="section-title">Last-month estimate</h3>
+    @if (originalLast != null) {
+      <div class="last-month-controls">
+        <span class="was-value">{{ formatMetricValue(originalLast, metric) }}</span>
+        <span class="arrow">→</span>
+        <input
+          type="number"
+          class="draft-input"
+          [value]="draftValue ?? originalLast"
+          [attr.step]="metricInputStep(metric)"
+          (change)="onDraftInput($event)"
+        />
+        @if (draftValue != null && draftValue !== originalLast) {
+          <span class="became-value">{{ formatMetricValue(draftValue, metric) }}</span>
+        }
+      </div>
+      <button mat-stroked-button type="button" class="preview-btn" (click)="preview()">
+        Recalculate
+      </button>
+    } @else {
+      <p class="empty-hint">No last-month data for this store.</p>
+    }
+  </section>
+
+  <app-monitoring-plan-actual-lens
+    [metricId]="data.metricId"
+    [insights]="data.insights"
+    [metricInsights]="data.metricInsights"
+    [planResult]="data.planResult"
+    [storeActualByMetricPeriod]="data.storeActualByMetricPeriod"
+    [storeId]="data.storeId"
+    [hidePicker]="true"
+    [draftLast]="lensDraftLast"
+  />
+
+  @if (table) {
+    <section class="section">
+      <h3 class="section-title">Estimate vs actual</h3>
+      <p class="section-caption">
+        View mode preview. Last-month estimate uses the sandbox draft.
+      </p>
+      <div class="table-wrap">
+        <table class="monitoring-table plan-actual-table">
+          <thead>
+            <tr>
+              <th></th>
+              @for (column of table.columns; track column.year + '-' + column.month) {
+                <th [class.as-of-col]="column.isAsOf">{{ column.label }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>estimate</th>
+              @for (value of table.estimate; track $index) {
+                <td>
+                  @if (lastEstimateIndex === $index && value != null) {
+                    <input
+                      type="number"
+                      class="draft-input table-draft-input"
+                      [value]="value"
+                      [attr.step]="metricInputStep(metric)"
+                      (change)="onDraftInput($event)"
+                    />
+                  } @else {
+                    {{ formatMetricValue(value, metric) }}
+                  }
+                </td>
+              }
+            </tr>
+            <tr>
+              <th>actual</th>
+              @for (value of table.actual; track $index) {
+                <td>{{ formatMetricValue(value, metric) }}</td>
+              }
+            </tr>
+            <tr>
+              <th>difference</th>
+              @for (value of table.difference; track $index) {
+                <td>{{ formatMetricValue(value, metric) }}</td>
+              }
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      @if (hasDraft) {
+        <div class="table-toolbar">
+          <button mat-stroked-button type="button" (click)="resetDraft()">Reset draft</button>
+        </div>
+      }
+    </section>
+  }
+
+  <section class="section summary-row" aria-label="Redistribution summary">
+    <div class="summary-numbers">
+      <div class="summary-item">
+        <span class="summary-label">Taken</span>
+        <span class="summary-value">{{ formatMetricValue(summaryTaken, metric) }}</span>
+      </div>
+      <div class="summary-item">
+        <span class="summary-label">Distributed</span>
+        <span class="summary-value">{{ formatMetricValue(summaryDistributed, metric) }}</span>
+      </div>
+      <div class="summary-item" [class.has-leftover]="hasLeftover">
+        <span class="summary-label">Leftover</span>
+        <span class="summary-value">{{ formatMetricValue(summaryLeftover, metric) }}</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section bucket-row">
+    <button type="button" class="disclosure-btn" (click)="toggleBucket()">
+      Receive from: {{ poolSignalSummary }} · {{ poolCount }}
+      <span class="chevron" [class.expanded]="bucketExpanded">▸</span>
+    </button>
+    @if (bucketExpanded) {
+      <p class="disclosure-placeholder">Bucket configuration — stage 2.</p>
+    }
+  </section>
+
+  @if (excludedRows.length) {
+    <section class="section excluded-row">
+      <h3 class="section-title">Excluded ({{ excludedRows.length }})</h3>
+      <p class="section-caption">Do not receive from the pool.</p>
+      <div class="excluded-list">
+        @for (row of excludedRows; track row.storeId) {
+          <span class="excluded-chip">Store {{ row.storeId }} · {{ row.signalLabel }}</span>
+        }
+      </div>
+    </section>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-stroked-button type="button" (click)="close()">Close</button>
+</mat-dialog-actions>

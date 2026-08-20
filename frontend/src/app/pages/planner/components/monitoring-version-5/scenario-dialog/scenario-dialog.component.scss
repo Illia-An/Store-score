@@ -1,0 +1,241 @@
+.dialog-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.dialog-metric-label {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.dialog-content {
+  min-width: min(92vw, 640px);
+  max-width: 760px;
+  padding-top: 0.35rem;
+}
+
+.sandbox-hint {
+  margin: 0 0 0.85rem;
+  font-size: 0.75rem;
+  color: #1565c0;
+  background: #e3f2fd;
+  padding: 0.4rem 0.55rem;
+  border-radius: 4px;
+  line-height: 1.35;
+}
+
+.section {
+  margin-top: 1rem;
+}
+
+.section-title {
+  margin: 0 0 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.75);
+}
+
+.section-caption {
+  margin: 0 0 0.4rem;
+  font-size: 0.72rem;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.source-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.store-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  background: #fff;
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.store-chip.active {
+  border-color: #1565c0;
+  box-shadow: inset 0 0 0 1px #1565c0;
+}
+
+.current-badge {
+  color: #1565c0;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.last-month-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+
+.was-value,
+.became-value {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.arrow {
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.draft-input {
+  width: 5.5rem;
+  padding: 0.2rem 0.35rem;
+  font: inherit;
+  text-align: right;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 4px;
+}
+
+.table-draft-input {
+  width: 4.8rem;
+  padding: 0.15rem 0.3rem;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.monitoring-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.monitoring-table th,
+.monitoring-table td {
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.plan-actual-table th,
+.plan-actual-table td {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.plan-actual-table th:first-child,
+.plan-actual-table td:first-child {
+  text-align: left;
+}
+
+.plan-actual-table .as-of-col {
+  font-weight: 600;
+}
+
+.table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 0.4rem;
+}
+
+.preview-btn {
+  margin-top: 0.15rem;
+}
+
+.summary-numbers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  padding: 0.55rem 0.65rem;
+  background: rgba(0, 0, 0, 0.03);
+  border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.summary-label {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: rgba(0, 0, 0, 0.5);
+  font-weight: 600;
+}
+
+.summary-value {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.summary-item.has-leftover .summary-value {
+  color: #e65100;
+}
+
+.disclosure-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 0.35rem 0;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  color: rgba(0, 0, 0, 0.75);
+}
+
+.disclosure-btn:hover {
+  color: #1565c0;
+}
+
+.chevron {
+  display: inline-block;
+  transition: transform 0.15s ease;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.chevron.expanded {
+  transform: rotate(90deg);
+}
+
+.disclosure-placeholder {
+  margin: 0.25rem 0 0;
+  font-size: 0.72rem;
+  color: rgba(0, 0, 0, 0.45);
+  font-style: italic;
+}
+
+.excluded-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.excluded-chip {
+  font-size: 0.75rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.05);
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.empty-hint {
+  color: var(--mat-sys-on-surface-variant, #666);
+  margin: 0.25rem 0;
+  font-size: 0.8rem;
+}

@@ -25,6 +25,7 @@ import { ChainDashboardComponent } from './components/chain-dashboard/chain-dash
 import { MonitoringLensPreviewComponent } from './components/monitoring-lens-preview/monitoring-lens-preview.component';
 import { MonitoringSummaryComponent } from './components/monitoring-summary/monitoring-summary.component';
 import { MonitoringVersion3Component } from './components/monitoring-version-3/monitoring-version-3.component';
+import { MonitoringVersion5Component } from './components/monitoring-version-5/monitoring-version-5.component';
 import { MonitoringVersion4Component } from './components/monitoring-version-4/monitoring-version-4.component';
 import { PlannerVisualizationComponent } from './components/planner-visualization/planner-visualization.component';
 import { TopToolbarComponent } from './components/top-toolbar/top-toolbar.component';
@@ -48,6 +49,7 @@ import { TopToolbarComponent } from './components/top-toolbar/top-toolbar.compon
     MonitoringSummaryComponent,
     MonitoringLensPreviewComponent,
     MonitoringVersion3Component,
+    MonitoringVersion5Component,
     MonitoringVersion4Component,
     PlannerVisualizationComponent,
   ],
